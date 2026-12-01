@@ -52,6 +52,7 @@ test("automatic schema bootstrap creates missing tables and skips a complete sch
     "users",
     "admin_config",
     "recurring_schedules",
+    "recurring_prayer_rules",
     "schedules",
     "attendance",
     "sessions",

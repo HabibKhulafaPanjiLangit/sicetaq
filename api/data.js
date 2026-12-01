@@ -15,8 +15,16 @@ import {
   verifySecret,
   INITIAL_PASSWORD
 } from "../lib/server.js";
+import { calculatePrayerTime } from "../lib/prayer-times.js";
 
 const VALID_ROLES = ["imam", "muadzin"];
+const PRAYER_KEYS = {
+  Subuh: "fajr",
+  Dzuhur: "dhuhr",
+  Ashar: "asr",
+  Maghrib: "maghrib",
+  Isya: "isha"
+};
 
 function serviceRole(service) {
   if (service.indexOf("Imam ") === 0) return "imam";
@@ -58,6 +66,71 @@ function mapAttendance(row) {
   };
 }
 
+function prayerKeyForService(service) {
+  const prayerName = service.replace(/^(Imam|Muadzin) /, "");
+  return PRAYER_KEYS[prayerName] || null;
+}
+
+function prayerLocationFromBody(body) {
+  const location = body.location || {};
+  const latitude = Number(location.latitude);
+  const longitude = Number(location.longitude);
+  const timeZone = String(location.timeZone || "");
+  if (
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180 ||
+    timeZone.length > 100
+  ) {
+    throw new HttpError(400, "Lokasi admin tidak valid. Izinkan akses lokasi lalu coba lagi.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());
+  } catch {
+    throw new HttpError(400, "Zona waktu lokasi tidak valid.");
+  }
+  return { latitude, longitude, timeZone };
+}
+
+function buildPrayerOccurrences(rule, location, prayerKey, startDate, endDate, today) {
+  const occurrences = [];
+  const start = new Date(startDate + "T00:00:00Z");
+  const firstAllowed = new Date(today + "T00:00:00Z");
+  const end = new Date(endDate + "T00:00:00Z");
+  for (const date = start; date <= end; date.setUTCDate(date.getUTCDate() + 7)) {
+    if (date < firstAllowed) continue;
+    const dateString = date.toISOString().slice(0, 10);
+    occurrences.push({
+      id: `${rule.id}@${dateString}`,
+      recurring_rule_id: rule.id,
+      user_id: rule.userId,
+      service: rule.service,
+      date: dateString,
+      time: calculatePrayerTime(prayerKey, location, dateString)
+    });
+  }
+  return occurrences;
+}
+
+function scheduleOccurrencesQuery(sql, occurrences) {
+  return sql`
+    INSERT INTO schedules (id, recurring_rule_id, user_id, service, date, time)
+    SELECT id, recurring_rule_id, user_id, service, date::date, time::time
+    FROM jsonb_to_recordset(${JSON.stringify(occurrences)}::jsonb) AS occurrence(
+      id text,
+      recurring_rule_id text,
+      user_id text,
+      service text,
+      date text,
+      time text
+    )
+    ON CONFLICT (id) DO NOTHING
+  `;
+}
+
 async function extendRecurringSchedules(sql) {
   const endDate = recurringEndDate();
   const today = todayInJakarta();
@@ -77,26 +150,73 @@ async function extendRecurringSchedules(sql) {
       INTERVAL '1 day'
     ) AS occurrence(day)
     WHERE EXTRACT(DOW FROM day) = rule.weekday
+      AND NOT EXISTS (
+        SELECT 1 FROM recurring_prayer_rules prayer_rule
+        WHERE prayer_rule.recurring_rule_id = rule.id
+      )
     ON CONFLICT (id) DO NOTHING
   `;
+
+  const missingPrayerOccurrences = await sql`
+    SELECT rule.id, rule.user_id, rule.service,
+      TO_CHAR(day, 'YYYY-MM-DD') AS date,
+      prayer_rule.prayer_key, prayer_rule.latitude, prayer_rule.longitude, prayer_rule.time_zone
+    FROM recurring_schedules rule
+    JOIN recurring_prayer_rules prayer_rule ON prayer_rule.recurring_rule_id = rule.id
+    CROSS JOIN LATERAL GENERATE_SERIES(
+      GREATEST(rule.start_date, ${today}::date)::timestamp,
+      ${endDate}::date::timestamp,
+      INTERVAL '1 day'
+    ) AS occurrence(day)
+    WHERE rule.start_date <= ${endDate}::date
+      AND EXTRACT(DOW FROM day) = rule.weekday
+      AND NOT EXISTS (
+        SELECT 1 FROM schedules schedule
+        WHERE schedule.id = rule.id || '@' || TO_CHAR(day, 'YYYY-MM-DD')
+      )
+  `;
+  const occurrences = [];
+  for (const occurrence of missingPrayerOccurrences) {
+    occurrences.push({
+      id: `${occurrence.id}@${occurrence.date}`,
+      recurring_rule_id: occurrence.id,
+      user_id: occurrence.user_id,
+      service: occurrence.service,
+      date: occurrence.date,
+      time: calculatePrayerTime(
+        occurrence.prayer_key,
+        {
+          latitude: Number(occurrence.latitude),
+          longitude: Number(occurrence.longitude),
+          timeZone: occurrence.time_zone
+        },
+        occurrence.date
+      )
+    });
+  }
+  for (let index = 0; index < occurrences.length; index += 500) {
+    await scheduleOccurrencesQuery(sql, occurrences.slice(index, index + 500));
+  }
 }
 
 async function getState(sql, user) {
   let userRows;
   let scheduleRows;
   if (user.role === "admin") {
-    scheduleRows = await sql`
-      SELECT id, recurring_rule_id, user_id, service,
-        TO_CHAR(date, 'YYYY-MM-DD') AS date,
-        TO_CHAR(time, 'HH24:MI') AS time
-      FROM schedules
-      ORDER BY date, time
-    `;
-    userRows = await sql`
-      SELECT id, name, username, role, roles, must_change_password
-      FROM users
-      ORDER BY name
-    `;
+    [scheduleRows, userRows] = await Promise.all([
+      sql`
+        SELECT id, recurring_rule_id, user_id, service,
+          TO_CHAR(date, 'YYYY-MM-DD') AS date,
+          TO_CHAR(time, 'HH24:MI') AS time
+        FROM schedules
+        ORDER BY date, time
+      `,
+      sql`
+        SELECT id, name, username, role, roles, must_change_password
+        FROM users
+        ORDER BY name
+      `
+    ]);
   } else {
     const today = todayInJakarta();
     scheduleRows = await sql`
@@ -120,23 +240,34 @@ async function getState(sql, user) {
     `;
   }
 
-  const scheduleIds = scheduleRows.map((row) => row.id);
-  const attendanceRows = scheduleIds.length
-    ? await sql`
+  let attendanceRows;
+  let recurringRows;
+  if (user.role === "admin") {
+    [attendanceRows, recurringRows] = await Promise.all([
+      sql`
         SELECT schedule_id, status, user_id, is_backup, updated_at
         FROM attendance
-        WHERE schedule_id = ANY(${scheduleIds}::text[])
         ORDER BY updated_at DESC
-      `
-    : [];
-  const recurringRows = user.role === "admin"
-    ? await sql`
+      `,
+      sql`
         SELECT id, user_id, service, TO_CHAR(time, 'HH24:MI') AS time,
           TO_CHAR(start_date, 'YYYY-MM-DD') AS start_date, weekday
         FROM recurring_schedules
         ORDER BY start_date, time
       `
-    : [];
+    ]);
+  } else {
+    const scheduleIds = scheduleRows.map((row) => row.id);
+    attendanceRows = scheduleIds.length
+      ? await sql`
+          SELECT schedule_id, status, user_id, is_backup, updated_at
+          FROM attendance
+          WHERE schedule_id = ANY(${scheduleIds}::text[])
+          ORDER BY updated_at DESC
+        `
+      : [];
+    recurringRows = [];
+  }
   if (user.role !== "admin") {
     const visibleUserIds = [...new Set([
       user.id,
@@ -188,10 +319,12 @@ async function createUser(sql, body) {
   }
   if (!roles.length) throw new HttpError(400, "Pilih minimal satu peran untuk pengguna.");
   const passwordHash = await hashSecret(INITIAL_PASSWORD);
-  await sql`
+  const rows = await sql`
     INSERT INTO users (id, name, username, role, roles, password_hash, must_change_password)
     VALUES (${randomUUID()}, ${name}, ${username}, ${roles[0]}, ${roles}::text[], ${passwordHash}, TRUE)
+    RETURNING id, name, username, role, roles, must_change_password
   `;
+  return publicUser(rows[0], true);
 }
 
 async function addUserRole(sql, body) {
@@ -202,19 +335,30 @@ async function addUserRole(sql, body) {
     UPDATE users
     SET roles = array_append(roles, ${role})
     WHERE id = ${userId} AND role <> 'admin' AND NOT (roles @> ARRAY[${role}]::text[])
-    RETURNING id
+    RETURNING id, name, username, role, roles, must_change_password
   `;
   if (!rows.length) throw new HttpError(409, "Pengguna tidak ditemukan atau sudah memiliki peran tersebut.");
+  return publicUser(rows[0], true);
 }
 
 async function createSchedule(sql, body) {
   const userId = String(body.userId || "");
   const service = String(body.service || "").trim();
   const date = String(body.date || "");
-  const time = String(body.time || "");
+  let time = String(body.time || "");
   const repeatWeekly = body.repeatWeekly === true;
-  if (!userId || !service || service.length > 60 || !validDate(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+  const prayerKey = prayerKeyForService(service);
+  const location = prayerKey ? prayerLocationFromBody(body) : null;
+  if (!userId || !service || service.length > 60 || !validDate(date) || (!prayerKey && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) {
     throw new HttpError(400, "Data jadwal tidak valid.");
+  }
+  if (prayerKey) {
+    try {
+      time = calculatePrayerTime(prayerKey, location, date);
+    } catch (error) {
+      if (error instanceof TypeError) throw new HttpError(400, error.message);
+      throw error;
+    }
   }
   const today = todayInJakarta();
   const endDate = recurringEndDate();
@@ -246,12 +390,32 @@ async function createSchedule(sql, body) {
 
   const ruleId = randomUUID();
   const weekday = new Date(date + "T00:00:00Z").getUTCDay();
-  await sql.transaction([
+  const statements = [
     sql`
       INSERT INTO recurring_schedules (id, user_id, service, time, start_date, weekday)
       VALUES (${ruleId}, ${userId}, ${service}, ${time}::time, ${date}::date, ${weekday})
-    `,
-    sql`
+    `
+  ];
+  if (prayerKey) {
+    statements.push(sql`
+      INSERT INTO recurring_prayer_rules (
+        recurring_rule_id, prayer_key, latitude, longitude, time_zone
+      )
+      VALUES (
+        ${ruleId}, ${prayerKey}, ${location.latitude}, ${location.longitude}, ${location.timeZone}
+      )
+    `);
+    const occurrences = buildPrayerOccurrences(
+      { id: ruleId, userId, service },
+      location,
+      prayerKey,
+      date,
+      endDate,
+      today
+    );
+    if (occurrences.length) statements.push(scheduleOccurrencesQuery(sql, occurrences));
+  } else {
+    statements.push(sql`
       INSERT INTO schedules (id, recurring_rule_id, user_id, service, date, time)
       SELECT
         ${ruleId} || '@' || TO_CHAR(day, 'YYYY-MM-DD'),
@@ -262,8 +426,9 @@ async function createSchedule(sql, body) {
         ${time}::time
       FROM GENERATE_SERIES(${date}::date::timestamp, ${endDate}::date::timestamp, INTERVAL '7 days') AS occurrence(day)
       ON CONFLICT (id) DO NOTHING
-    `
-  ]);
+    `);
+  }
+  await sql.transaction(statements);
 }
 
 async function changePassword(sql, user, body, res) {
@@ -329,7 +494,7 @@ async function recordAttendance(sql, user, body) {
         updated_at = NOW()
       WHERE attendance.status = 'tidak_hadir'
         AND attendance.user_id = (SELECT user_id FROM schedules WHERE id = ${scheduleId})
-      RETURNING schedule_id
+      RETURNING schedule_id, status, user_id, is_backup, updated_at
     `;
   } else {
     rows = await sql`
@@ -341,12 +506,13 @@ async function recordAttendance(sql, user, body) {
         AND s.date = ${today}::date
         AND NOT EXISTS (SELECT 1 FROM attendance a WHERE a.schedule_id = s.id)
       ON CONFLICT (schedule_id) DO NOTHING
-      RETURNING schedule_id
+      RETURNING schedule_id, status, user_id, is_backup, updated_at
     `;
   }
   if (!rows.length) {
     throw new HttpError(409, "Presensi tidak dapat disimpan. Pastikan jadwal hari ini belum diisi atau sudah ditandai tidak hadir.");
   }
+  return rows[0];
 }
 
 async function resetUserPassword(sql, body) {
@@ -412,13 +578,13 @@ async function postAction(sql, user, body, res) {
   }
   if (action === "mark-attendance") {
     if (user.role === "admin") throw new HttpError(403, "Hanya akun pengguna yang dapat mengisi presensi.");
-    await recordAttendance(sql, user, body);
-    return { ok: true };
+    const record = await recordAttendance(sql, user, body);
+    return { ok: true, attendance: mapAttendance(record) };
   }
 
   requireAdmin(user);
-  if (action === "create-user") await createUser(sql, body);
-  else if (action === "add-role") await addUserRole(sql, body);
+  if (action === "create-user") return { ok: true, createdUser: await createUser(sql, body) };
+  else if (action === "add-role") return { ok: true, updatedUser: await addUserRole(sql, body) };
   else if (action === "create-schedule") await createSchedule(sql, body);
   else if (action === "extend-recurring") await extendRecurringSchedules(sql);
   else if (action === "reset-password") await resetUserPassword(sql, body);

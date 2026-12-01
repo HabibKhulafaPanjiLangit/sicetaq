@@ -101,6 +101,14 @@
     .stat-foot { margin-top: 5px; color: #9aa5a1; font-size: 10px; }
     .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, .9fr); gap: 16px; }
     .panel { padding: 20px; }
+    .prayer-panel { margin-bottom: 20px; background: radial-gradient(ellipse at 92% 10%, rgba(198,151,108,.12), transparent 38%), linear-gradient(145deg, #fff, #fbf5f2); }
+    .prayer-panel .panel-header { margin-bottom: 14px; }
+    .prayer-grid { display: grid; grid-template-columns: repeat(5, minmax(72px, 1fr)); gap: 10px; }
+    .prayer-time-card { padding: 12px; text-align: center; border: 1px solid #eee1dc; border-radius: 11px; background: linear-gradient(145deg, #fff, #fbf5f3); box-shadow: 0 5px 12px rgba(91,31,51,.07), inset 0 1px 0 #fff; }
+    .prayer-time-card span { display: block; color: var(--muted); font-size: 10px; }
+    .prayer-time-card strong { display: block; margin-top: 5px; color: var(--burgundy); font-size: 17px; }
+    .prayer-location-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; }
+    .prayer-status { color: var(--muted); font-size: 11px; }
     .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
     .panel-header h2 { margin: 0; font-size: 14px; letter-spacing: -.02em; }
     .panel-header p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
@@ -203,6 +211,7 @@
       .stat-value { font-size: 22px; }
       .stat-top { font-size: 9px; }
       .panel { padding: 15px; }
+      .prayer-grid { grid-template-columns: repeat(3, minmax(72px, 1fr)); }
       .table-toolbar { align-items: flex-start; flex-direction: column; }
       .filters { width: 100%; }
       .filters input, .filters select { flex: 1; min-width: 110px; }
@@ -294,6 +303,7 @@
   <div id="modal-root"></div>
   <div id="toast-root"></div>
 
+  <script src="assets/adhan.umd.min.js"></script>
   <script>
     (function () {
       "use strict";
@@ -316,6 +326,10 @@
       let scheduleMonth = monthKey(new Date());
       let reportMonth = monthKey(new Date());
       let searchTerm = "";
+      let prayerLocation = null;
+      let prayerLocationLoading = false;
+      let prayerLocationError = "";
+      let prayerLocationRequestStarted = false;
       function emptyDataState() {
         return {
           users: [{ id: "admin-initial", name: "Administrator", username: "admin", role: "admin", mustChangePassword: false }],
@@ -356,13 +370,15 @@
         state = await apiRequest("/api/data");
       }
 
-      async function postData(action) {
+      async function postData(action, refreshAfterSave) {
         const result = await apiRequest("/api/data", { method: "POST", body: action });
         if (result.user) currentUser = result.user;
-        try {
-          await refreshState();
-        } catch (error) {
-          throw new Error("Perubahan tersimpan, tetapi data terbaru gagal dimuat. Muat ulang halaman.");
+        if (refreshAfterSave !== false) {
+          try {
+            await refreshState();
+          } catch (error) {
+            throw new Error("Perubahan tersimpan, tetapi data terbaru gagal dimuat. Muat ulang halaman.");
+          }
         }
         return result;
       }
@@ -466,6 +482,140 @@
         return null;
       }
 
+      function prayerKeyFromService(service) {
+        const prayerName = String(service || "").replace(/^(Imam|Muadzin) /, "");
+        return { Subuh: "fajr", Dzuhur: "dhuhr", Ashar: "asr", Maghrib: "maghrib", Isya: "isha" }[prayerName] || null;
+      }
+
+      function dateInTimeZone(timeZone, date) {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).formatToParts(date);
+        const values = {};
+        parts.forEach(function (part) {
+          if (part.type !== "literal") values[part.type] = part.value;
+        });
+        return values.year + "-" + values.month + "-" + values.day;
+      }
+
+      function prayerTimesForDate(date, location) {
+        const parts = date.split("-").map(Number);
+        const parameters = window.adhan.CalculationMethod.Singapore();
+        parameters.madhab = window.adhan.Madhab.Shafi;
+        parameters.adjustments = { fajr: 2, sunrise: -2, dhuhr: 2, asr: 2, maghrib: 2, isha: 2 };
+        const times = new window.adhan.PrayerTimes(
+          new window.adhan.Coordinates(location.latitude, location.longitude),
+          new Date(parts[0], parts[1] - 1, parts[2], 12),
+          parameters
+        );
+        const formatter = new Intl.DateTimeFormat("en-GB", {
+          timeZone: location.timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23"
+        });
+        return {
+          fajr: formatter.format(times.fajr),
+          dhuhr: formatter.format(times.dhuhr),
+          asr: formatter.format(times.asr),
+          maghrib: formatter.format(times.maghrib),
+          isha: formatter.format(times.isha)
+        };
+      }
+
+      function renderPrayerTimesPanel() {
+        let content;
+        if (prayerLocationLoading) {
+          content = '<p class="prayer-status">Mengambil lokasi perangkat…</p>';
+        } else if (!prayerLocation) {
+          const message = prayerLocationError || "Izinkan lokasi agar waktu salat dapat dihitung untuk area Anda.";
+          content = '<p class="prayer-status">' + escapeHtml(message) + '</p>' +
+            (navigator.geolocation ? '<button class="button secondary small" data-request-location>Gunakan lokasi saya</button>' : "");
+        } else {
+          try {
+            const date = dateInTimeZone(prayerLocation.timeZone, new Date());
+            const times = prayerTimesForDate(date, prayerLocation);
+            const labels = [
+              ["fajr", "Subuh"], ["dhuhr", "Dzuhur"], ["asr", "Asar"],
+              ["maghrib", "Maghrib"], ["isha", "Isya"]
+            ];
+            content = '<div class="prayer-grid">' + labels.map(function (item) {
+              return '<div class="prayer-time-card"><span>' + item[1] + '</span><strong>' + escapeHtml(times[item[0]]) + "</strong></div>";
+            }).join("") + '</div><p class="prayer-location-note">Waktu lokal ' + escapeHtml(prayerLocation.timeZone) +
+              ' · Perhitungan di perangkat · <button class="text-link" data-request-location>Perbarui lokasi</button></p>';
+          } catch (error) {
+            content = '<p class="prayer-status">Waktu salat tidak dapat dihitung untuk lokasi ini.</p>' +
+              '<button class="button secondary small" data-request-location>Perbarui lokasi</button>';
+          }
+        }
+        return '<section class="panel prayer-panel"><div class="panel-header"><div><h2>Waktu salat lokal</h2><p>Estimasi harian berdasarkan lokasi perangkat</p></div></div>' +
+          content + '<p class="prayer-location-note">Metode sudut Subuh 20° / Isya 18°, mazhab Syafi’i, dengan penyesuaian 2 menit. Jadwal resmi masjid tetap menjadi rujukan utama.</p></section>';
+      }
+
+      function requestPrayerLocation() {
+        if (!navigator.geolocation) {
+          prayerLocationError = "Browser ini tidak mendukung lokasi perangkat.";
+          prayerLocationLoading = false;
+          if (currentUser) renderPage();
+          return;
+        }
+        prayerLocationRequestStarted = true;
+        prayerLocationLoading = true;
+        prayerLocationError = "";
+        if (currentUser) renderPage();
+        navigator.geolocation.getCurrentPosition(function (position) {
+          prayerLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jakarta"
+          };
+          prayerLocationLoading = false;
+          prayerLocationError = "";
+          if (currentUser) renderPage();
+          updateSchedulePrayerTime();
+        }, function (error) {
+          prayerLocationLoading = false;
+          prayerLocationError = error.code === 1
+            ? "Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser."
+            : "Lokasi belum berhasil didapatkan. Periksa GPS atau koneksi, lalu coba lagi.";
+          if (currentUser) renderPage();
+          updateSchedulePrayerTime();
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      }
+
+      function updateSchedulePrayerTime() {
+        const form = document.getElementById("modal-form");
+        if (!form) return;
+        const serviceInput = form.querySelector('[name="service"]');
+        const dateInput = form.querySelector('[name="date"]');
+        const timeInput = form.querySelector('[name="time"]');
+        const status = document.getElementById("schedule-prayer-status");
+        if (!serviceInput || !dateInput || !timeInput || !status) return;
+        const prayerKey = prayerKeyFromService(serviceInput.value);
+        if (!prayerKey) {
+          timeInput.readOnly = false;
+          timeInput.value = "";
+          status.textContent = "Tugas lainnya menggunakan waktu manual.";
+          return;
+        }
+        timeInput.readOnly = true;
+        if (!prayerLocation) {
+          timeInput.value = "";
+          status.textContent = "Aktifkan lokasi untuk menghitung waktu salat dan menyimpan jadwal.";
+          return;
+        }
+        try {
+          timeInput.value = prayerTimesForDate(dateInput.value, prayerLocation)[prayerKey];
+          status.textContent = "Dihitung otomatis untuk " + prayerLocation.timeZone + ". Lokasi admin disimpan untuk pola mingguan.";
+        } catch (error) {
+          timeInput.value = "";
+          status.textContent = "Tanggal atau lokasi tidak valid; waktu otomatis belum tersedia.";
+        }
+      }
+
       function scheduleStatus(schedule, now) {
         const record = attendanceFor(schedule.id);
         if (record) return record.status;
@@ -558,6 +708,7 @@
           activePage = "dashboard";
           updateShell();
           renderPage();
+          if (!user.mustChangePassword && !prayerLocationRequestStarted) requestPrayerLocation();
           if (user.mustChangePassword) showPasswordChange(true);
         }
       }
@@ -672,6 +823,7 @@
         }).join("");
         const completionRate = monthSchedules.length ? Math.round(((monthSchedules.length - pending) / monthSchedules.length) * 100) : 0;
         return pageHeading("Ringkasan", "Pantau jadwal dan kehadiran bulan " + escapeHtml(formatMonth(monthKey(new Date()))) + ".") +
+          renderPrayerTimesPanel() +
           '<div class="stat-grid">' +
           statCard("Total pengguna", users.length, "♙", "Imam dan muadzin terdaftar") +
           statCard("Jadwal bulan ini", monthSchedules.length, "▦", "Seluruh tugas terjadwal") +
@@ -700,6 +852,7 @@
         const pending = thisMonth.filter(function (item) { return scheduleStatus(item) === "pending"; }).length;
         return pageHeading("Ringkasan", "Jadwal tugas dan catatan kehadiran Anda.") +
           '<div class="user-banner"><span>Assalamu’alaikum,</span><h2>' + escapeHtml(currentUser.name) + '</h2><p>' + escapeHtml(roleName(currentUser)) + " &nbsp;·&nbsp; Semoga Allah mudahkan amanah hari ini.</p></div>" +
+          renderPrayerTimesPanel() +
           '<div class="stat-grid">' +
           statCard("Jadwal utama", thisMonth.length, "▦", "Termasuk jadwal berulang") + statCard("Hadir", attended, "✓", "Termasuk bertugas sebagai backup") + statCard("Tidak hadir", absent, "×", "Ketidakhadiran tercatat") + statCard("Alfa", alpha, "!", "Jadwal lewat tanpa presensi") + statCard("Menunggu", pending, "◷", "Jadwal belum lewat") +
           '</div><section class="panel"><div class="panel-header"><div><h2>Jadwal tugas Anda</h2><p>Isi presensi sesuai waktu salat; slot backup tersedia pada jadwal hari ini.</p></div><button class="text-link" data-go="schedules">Lihat semua →</button></div>' +
@@ -828,6 +981,11 @@
       }
 
       function bindPageActions() {
+        document.querySelectorAll("[data-request-location]").forEach(function (button) {
+          if (button.dataset.locationBound === "true") return;
+          button.dataset.locationBound = "true";
+          button.addEventListener("click", requestPrayerLocation);
+        });
         document.querySelectorAll("[data-action]").forEach(function (button) {
           button.addEventListener("click", function () {
             if (button.dataset.action === "add-user") showAddUser();
@@ -885,7 +1043,9 @@
             return ["imam", "muadzin"].indexOf(role) !== -1 && list.indexOf(role) === index;
           }) : [];
           if (!roles.length) return toast("Pilih minimal satu peran untuk pengguna.");
-          await postData({ action: "create-user", name: data.name.trim(), username: username, roles: roles });
+          const result = await postData({ action: "create-user", name: data.name.trim(), username: username, roles: roles }, false);
+          if (!result.createdUser) throw new Error("Server tidak mengembalikan data pengguna baru.");
+          state.users = state.users.concat([result.createdUser]);
           closeModal();
           renderPage();
           toast("Akun " + data.name.trim() + " berhasil dibuat.");
@@ -904,7 +1064,9 @@
         openModal("Tambah peran", "Akun " + user.name + " tetap memakai username dan kata sandi yang sama.", roleOptions, async function (data) {
           const selectedRoles = Array.isArray(data.roles) ? data.roles.filter(function (role) { return availableRoles.indexOf(role) !== -1; }) : [];
           if (!selectedRoles.length) return toast("Pilih peran yang ingin ditambahkan.");
-          await postData({ action: "add-role", userId: id, role: selectedRoles[0] });
+          const result = await postData({ action: "add-role", userId: id, role: selectedRoles[0] }, false);
+          if (!result.updatedUser) throw new Error("Server tidak mengembalikan data peran terbaru.");
+          state.users = state.users.map(function (item) { return item.id === id ? result.updatedUser : item; });
           closeModal();
           renderPage();
           toast("Peran " + selectedRoles.map(function (role) { return roleName(role); }).join(" dan ") + " ditambahkan ke akun " + user.name + ".");
@@ -917,9 +1079,11 @@
         const userOptions = users.map(function (user) { return '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.name) + " — " + escapeHtml(roleName(user)) + "</option>"; }).join("");
         const taskOptions = TASK_SERVICES.map(function (service) { return "<option>" + escapeHtml(service) + "</option>"; }).join("");
         const today = localDate();
-        openModal("Buat jadwal", "Buat satu slot untuk imam atau muadzin pada waktu salat tertentu.", '<div class="field"><label>Petugas</label><select name="userId" required>' + userOptions + '</select></div><div class="field"><label>Waktu salat / tugas</label><select name="service" required>' + taskOptions + '<option value="custom">Tugas lainnya</option></select></div><div class="field hidden" id="custom-service-field"><label>Nama tugas</label><input name="customService" maxlength="60" placeholder="Masukkan nama tugas"></div><div class="field"><label>Tanggal pertama</label><input name="date" type="date" min="' + today + '" required value="' + today + '"></div><div class="field"><label>Waktu salat</label><input name="time" type="time" required value="05:00"></div><label class="repeat-option"><input name="repeatWeekly" type="checkbox" checked> Ulangi setiap minggu pada hari yang sama</label><div class="notice">Setiap jadwal hanya untuk satu tugas salat dan satu petugas. Slot yang tidak dijadwalkan tidak dihitung; jadwal berulang dibuat otomatis mengikuti kalender.</div>', async function (data) {
+        openModal("Buat jadwal", "Waktu salat dihitung otomatis dari lokasi admin.", '<div class="field"><label>Petugas</label><select name="userId" required>' + userOptions + '</select></div><div class="field"><label>Waktu salat / tugas</label><select name="service" required>' + taskOptions + '<option value="custom">Tugas lainnya</option></select></div><div class="field hidden" id="custom-service-field"><label>Nama tugas</label><input name="customService" maxlength="60" placeholder="Masukkan nama tugas"></div><div class="field"><label>Tanggal pertama</label><input name="date" type="date" min="' + today + '" required value="' + today + '"></div><div class="field"><label>Waktu salat</label><input name="time" type="time" required></div><p class="prayer-status" id="schedule-prayer-status"></p><button class="button secondary small" type="button" data-request-location>Gunakan / perbarui lokasi admin</button><label class="repeat-option"><input name="repeatWeekly" type="checkbox" checked> Ulangi setiap minggu pada hari yang sama</label><div class="notice">Jadwal salat memakai estimasi metode 20°/18° Syafi’i dan penyesuaian 2 menit. Untuk pola mingguan, koordinat serta zona waktu lokasi admin disimpan agar waktu setiap tanggal dihitung ulang otomatis. Jadwal berulang yang sudah ada tidak diubah.</div>', async function (data) {
           const service = data.service === "custom" ? data.customService.trim() : data.service;
           if (!service) return toast("Isi nama tugas terlebih dahulu.");
+          const prayerKey = prayerKeyFromService(service);
+          if (prayerKey && !prayerLocation) return toast("Izinkan akses lokasi agar waktu salat dapat dihitung otomatis.");
           const assignedUser = state.users.find(function (user) { return user.id === data.userId; });
           const requiredRole = serviceRole(service);
           if (!assignedUser || (requiredRole && !userHasRole(assignedUser, requiredRole))) return toast("Pilih petugas dengan peran yang sesuai dengan tugas.");
@@ -929,12 +1093,20 @@
             service: service,
             date: data.date,
             time: data.time,
+            location: prayerKey ? prayerLocation : null,
             repeatWeekly: Boolean(data.repeatWeekly)
           });
           closeModal();
           renderPage();
           toast(data.repeatWeekly ? "Pola mingguan disimpan dan dijadwalkan untuk bulan-bulan berikutnya." : "Jadwal berhasil dibuat.");
         });
+        const scheduleService = document.querySelector('#modal-form select[name="service"]');
+        const scheduleDate = document.querySelector('#modal-form input[name="date"]');
+        const requestLocationButton = document.querySelector('#modal-form [data-request-location]');
+        if (requestLocationButton) requestLocationButton.addEventListener("click", requestPrayerLocation);
+        if (scheduleService) scheduleService.addEventListener("change", updateSchedulePrayerTime);
+        if (scheduleDate) scheduleDate.addEventListener("change", updateSchedulePrayerTime);
+        updateSchedulePrayerTime();
         const taskSelect = document.querySelector('#modal-form select[name="service"]');
         const userSelect = document.querySelector('#modal-form select[name="userId"]');
         function updateEligibleUsers() {
@@ -963,6 +1135,7 @@
           closeModal();
           updateShell();
           renderPage();
+          if (!prayerLocationRequestStarted) requestPrayerLocation();
           toast("Kata sandi berhasil diperbarui.");
         }, required);
         const cancel = document.querySelector("#modal-form [data-close-modal]");
@@ -973,11 +1146,26 @@
         const schedule = state.schedules.find(function (item) { return item.id === scheduleId; });
         if (!schedule || !["hadir", "tidak_hadir"].includes(status)) return toast("Jadwal atau status presensi tidak valid.");
         if (schedule.date !== localDate()) return toast("Presensi hanya tersedia pada tanggal jadwal.");
+        const previousRecord = attendanceFor(scheduleId);
+        const optimisticRecord = {
+          scheduleId: scheduleId,
+          status: status,
+          userId: currentUser.id,
+          isBackup: Boolean(isBackup),
+          updatedAt: new Date().toISOString()
+        };
+        state.attendance = state.attendance.filter(function (record) { return record.scheduleId !== scheduleId; }).concat([optimisticRecord]);
+        renderPage();
         try {
-          await postData({ action: "mark-attendance", scheduleId: scheduleId, status: status, isBackup: Boolean(isBackup) });
+          const result = await postData({ action: "mark-attendance", scheduleId: scheduleId, status: status, isBackup: Boolean(isBackup) }, false);
+          if (!result.attendance) throw new Error("Server tidak mengembalikan data presensi tersimpan.");
+          state.attendance = state.attendance.filter(function (record) { return record.scheduleId !== scheduleId; }).concat([result.attendance]);
           renderPage();
           toast(isBackup ? "Presensi backup dicatat atas nama Anda." : (status === "hadir" ? "Kehadiran berhasil dicatat." : "Ketidakhadiran berhasil dicatat."));
         } catch (error) {
+          state.attendance = state.attendance.filter(function (record) { return record.scheduleId !== scheduleId; });
+          if (previousRecord) state.attendance.push(previousRecord);
+          renderPage();
           console.error("Gagal menyimpan presensi SICETAQ.", error);
           toast(error.message);
         }
@@ -1150,7 +1338,7 @@
             toast(error.message);
           }
         }
-      }, 60000);
+      }, 15000);
 
       initialize();
     }());
