@@ -530,7 +530,9 @@
 
       function renderPrayerTimesPanel() {
         let content;
+        let subtitle = "Izinkan lokasi agar waktu salat mengikuti tanggal dan lokasi perangkat.";
         if (prayerLocationLoading) {
+          subtitle = "Memuat lokasi untuk menghitung waktu salat hari ini.";
           content = '<p class="prayer-status">Mengambil lokasi perangkat…</p>';
         } else if (!prayerLocation) {
           const message = prayerLocationError || "Izinkan lokasi agar waktu salat dapat dihitung untuk area Anda.";
@@ -539,6 +541,8 @@
         } else {
           try {
             const date = dateInTimeZone(prayerLocation.timeZone, new Date());
+            subtitle = "Untuk " + formatDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) +
+              " · " + prayerLocation.timeZone;
             const times = prayerTimesForDate(date, prayerLocation);
             const labels = [
               ["fajr", "Subuh"], ["dhuhr", "Dzuhur"], ["asr", "Asar"],
@@ -549,11 +553,12 @@
             }).join("") + '</div><p class="prayer-location-note">Waktu lokal ' + escapeHtml(prayerLocation.timeZone) +
               ' · Perhitungan di perangkat · <button class="text-link" data-request-location>Perbarui lokasi</button></p>';
           } catch (error) {
+            subtitle = "Waktu hari ini belum dapat dihitung untuk lokasi perangkat.";
             content = '<p class="prayer-status">Waktu salat tidak dapat dihitung untuk lokasi ini.</p>' +
               '<button class="button secondary small" data-request-location>Perbarui lokasi</button>';
           }
         }
-        return '<section class="panel prayer-panel"><div class="panel-header"><div><h2>Waktu salat lokal</h2><p>Estimasi harian berdasarkan lokasi perangkat</p></div></div>' +
+        return '<section class="panel prayer-panel"><div class="panel-header"><div><h2>Waktu salat lokal</h2><p>' + escapeHtml(subtitle) + '</p></div></div>' +
           content + '<p class="prayer-location-note">Kriteria Subuh Muhammadiyah 18° / Isya 18°, mazhab Syafi’i, dengan penyesuaian 2 menit. Jadwal resmi masjid tetap menjadi rujukan utama.</p></section>';
       }
 
