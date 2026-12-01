@@ -2,13 +2,15 @@
 
 SICETAQ mengelola akun imam dan muadzin, jadwal per waktu salat, presensi, rekap bulanan, serta ekspor CSV/PDF. Aplikasi menggunakan halaman statis, Vercel Functions sebagai API, dan Neon Postgres sebagai database bersama.
 
-## Persiapan Neon
+## Persiapan Neon otomatis
 
-1. Buat proyek Neon dan database Postgres.
-2. Buka **SQL Editor** Neon, jalankan seluruh isi `db/schema.sql` satu kali.
-3. Di SQL Editor, jalankan `db/create-app-role.sql` sebagai pemilik database. Ini membuat role SQL terbatas; jangan buat `sicetaq_app` lewat tombol **Add role**, karena role dari Console dapat memperoleh hak admin Neon.
-4. Di pengelolaan roles Neon, atur/reset password untuk `sicetaq_app` dan simpan dengan aman. Kembali ke SQL Editor dan jalankan `db/grants.sql` sebagai pemilik database.
-5. Di **Connect** Neon, pilih branch, database, role `sicetaq_app`, dan pooled connection. Simpan connection string hanya sebagai environment variable `DATABASE_URL` pada Vercel atau file lokal yang tidak di-commit. Jangan gunakan connection string pemilik database untuk API produksi.
+Untuk jalur otomatis, cukup buat proyek Neon lalu salin pooled connection string role `neondb_owner`. API akan membuat tabel dan index yang diperlukan saat pertama kali dipanggil; tidak perlu menyalin SQL ke Neon.
+
+Simpan connection string hanya sebagai environment variable `DATABASE_URL` pada Vercel atau file `.env.local` yang tidak di-commit. `DATABASE_URL` dipakai server-side dan tidak dikirim ke browser.
+
+**Trade-off keamanan:** `neondb_owner` memiliki hak luas. Ini paling mudah untuk setup otomatis, tetapi jika kredensial Vercel bocor dampaknya lebih besar. Untuk produksi yang lebih aman, gunakan role terbatas `sicetaq_app`: jalankan `db/schema.sql`, buat role lewat `db/create-app-role.sql` (bukan tombol **Add role**), atur password role di Neon, lalu jalankan `db/grants.sql`. Gunakan pooled connection string role tersebut.
+
+Jika connection string owner pernah dibagikan di chat atau tempat lain, reset/rotasi password Neon terlebih dahulu dan gunakan connection string baru. Bootstrap otomatis hanya membuat tabel/index yang belum ada; perubahan skema di masa depan tetap memerlukan migrasi.
 
 ## Menjalankan lokal
 
@@ -34,7 +36,7 @@ Jangan masukkan nilai asli ke GitHub, kode frontend, atau pesan/chat. `DATABASE_
 4. Deploy. Setelah deploy selesai, buka URL produksi. Pada kunjungan pertama, masukkan token aktivasi, lalu buat dan konfirmasi PIN admin 6 angka.
 5. Setelah PIN admin berhasil dibuat, hapus `SICETAQ_SETUP_TOKEN` dari environment Vercel dan deploy ulang. Untuk reset PIN oleh developer, naikkan `ADMIN_PIN_CONFIG_VERSION` di `lib/server.js`, buat token aktivasi baru di Vercel, deploy, lalu admin melakukan setup PIN kembali.
 
-Jalankan `db/schema.sql` di Neon sebelum membuka aplikasi. Jika tidak, API akan menampilkan pesan bahwa database belum siap. Setelah membuat perubahan environment variable di Vercel, lakukan redeploy agar Function memakai nilainya.
+API membuat schema secara otomatis pada permintaan pertama. `SICETAQ_SETUP_TOKEN` tetap diperlukan untuk mencegah pengunjung lain mengambil alih setup admin pertama kali. Setelah membuat atau mengubah environment variable di Vercel, lakukan redeploy agar Function memakai nilainya.
 
 ## Akun dan keamanan
 
@@ -43,7 +45,7 @@ Jalankan `db/schema.sql` di Neon sebelum membuka aplikasi. Jika tidak, API akan 
 - Kata sandi pengguna dan PIN admin di-hash di server dengan scrypt. API membatasi percobaan login; sesi disimpan server-side dan browser hanya menerima cookie `HttpOnly`, `SameSite=Strict`, serta `Secure` pada produksi.
 - Endpoint API memeriksa autentikasi dan peran di server. Koneksi database tidak pernah dikirim ke browser.
 - PIN admin tidak memiliki pemulihan mandiri. Jika lupa, developer menaikkan versi konfigurasi seperti dijelaskan di atas.
-- Gunakan password Neon dengan hak minimum yang diperlukan, aktifkan environment variable hanya pada environment Vercel yang sesuai, dan buat backup berkala dari Neon.
+- Batasi environment variable ke environment Vercel yang digunakan dan buat backup berkala dari Neon. Jika ingin membatasi dampak kebocoran, gunakan role database terbatas seperti dijelaskan di atas.
 
 ## Data dari versi lokal
 

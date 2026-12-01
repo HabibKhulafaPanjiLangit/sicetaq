@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { hashSecret, HttpError, requireSameOrigin, verifySecret, verifySetupToken } from "../lib/server.js";
+import { initializeSchema, SCHEMA_STATEMENTS } from "../lib/schema.js";
 
 test("secret hashes verify without storing plaintext", async () => {
   const secret = "012345";
@@ -34,4 +36,42 @@ test("mutating requests reject cross-origin origins", () => {
   assert.doesNotThrow(() => requireSameOrigin({
     headers: { origin: "https://sicetaq.example", host: "sicetaq.example" }
   }));
+});
+
+test("automatic database schema matches the manual SQL reference", () => {
+  const manualStatements = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8")
+    .split(";")
+    .map((statement) => statement.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+  const automaticStatements = SCHEMA_STATEMENTS.map((statement) => statement.trim().replace(/\s+/g, " "));
+  assert.deepEqual(automaticStatements, manualStatements);
+});
+
+test("automatic schema bootstrap creates missing tables and skips a complete schema", async () => {
+  const tableNames = [
+    "users",
+    "admin_config",
+    "recurring_schedules",
+    "schedules",
+    "attendance",
+    "sessions",
+    "login_attempts"
+  ];
+  const makeSql = (existing) => {
+    const executed = [];
+    const sql = async () => [existing];
+    sql.query = (statement) => ({ statement });
+    sql.transaction = async (queries) => {
+      executed.push(...queries.map((query) => query.statement));
+    };
+    return { sql, executed };
+  };
+
+  const blankDatabase = makeSql(Object.fromEntries(tableNames.map((name) => [name, null])));
+  await initializeSchema(blankDatabase.sql);
+  assert.deepEqual(blankDatabase.executed, SCHEMA_STATEMENTS);
+
+  const readyDatabase = makeSql(Object.fromEntries(tableNames.map((name) => [name, name])));
+  await initializeSchema(readyDatabase.sql);
+  assert.deepEqual(readyDatabase.executed, []);
 });
