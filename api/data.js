@@ -582,6 +582,23 @@ async function resetUserPassword(sql, body) {
   if (!results[0].length) throw new HttpError(404, "Pengguna tidak ditemukan.");
 }
 
+export async function resetAllUserPasswords(sql) {
+  const passwordHash = await hashSecret(INITIAL_PASSWORD);
+  const results = await sql.transaction([
+    sql`
+      UPDATE users
+      SET password_hash = ${passwordHash}, must_change_password = TRUE
+      WHERE role <> 'admin'
+      RETURNING id, name, username, role, roles, must_change_password
+    `,
+    sql`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role <> 'admin')`
+  ]);
+  if (!results[0].length) throw new HttpError(404, "Tidak ada akun pengguna non-admin untuk diekspor.");
+  return results[0]
+    .map((row) => publicUser(row, true))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function deleteUser(sql, body) {
   const userId = String(body.userId || "");
   if (!userId) throw new HttpError(400, "Pengguna tidak valid.");
@@ -639,6 +656,7 @@ async function postAction(sql, user, body, res) {
   else if (action === "create-schedule") await createSchedule(sql, body);
   else if (action === "extend-recurring") await extendRecurringSchedules(sql);
   else if (action === "reset-password") await resetUserPassword(sql, body);
+  else if (action === "reset-all-passwords") return { ok: true, users: await resetAllUserPasswords(sql) };
   else if (action === "delete-user") await deleteUser(sql, body);
   else if (action === "delete-schedule") await deleteSchedule(sql, body);
   else throw new HttpError(400, "Tindakan tidak dikenal.");

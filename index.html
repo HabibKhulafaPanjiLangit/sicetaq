@@ -150,6 +150,7 @@
     .table-toolbar h2 { margin: 0; font-size: 12px; }
     .table-panel .table-wrap { padding: 0 9px; }
     .table-panel th:first-child, .table-panel td:first-child { padding-left: 10px; }
+    .credential-print { display: none; }
     .schedule-list { display: grid; gap: 10px; }
     .schedule-card { padding: 14px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg, #fff, #fcf7f5); box-shadow: 0 6px 16px rgba(91,31,51,.07); }
     .schedule-date { width: 44px; height: 47px; flex: 0 0 44px; display: grid; align-content: center; justify-items: center; background: linear-gradient(145deg, #fbf2ee, #f2e3e3); border-radius: 10px; color: var(--burgundy); box-shadow: inset 0 1px 0 #fff, 0 4px 9px rgba(112,32,57,.12); }
@@ -273,6 +274,13 @@
       #app { display: block !important; }
       #page-report { display: block !important; }
       #page-report .page-heading { display: flex !important; }
+      body.printing-credentials > :not(#credential-print) { display: none !important; }
+      body.printing-credentials #credential-print { display: block !important; padding: 12mm; color: #111; font: 11pt Arial, sans-serif; }
+      #credential-print h1 { margin: 0 0 8px; font-size: 20pt; }
+      #credential-print p { margin: 5px 0 14px; line-height: 1.5; }
+      #credential-print table { width: 100%; border-collapse: collapse; white-space: normal; }
+      #credential-print th, #credential-print td { padding: 8px; border: 1px solid #bbb; text-align: left; font-size: 10pt; }
+      #credential-print tr { break-inside: avoid; }
     }
   </style>
 </head>
@@ -1005,8 +1013,9 @@
           return '<tr><td><div class="person-cell"><span class="mini-avatar">' + escapeHtml(initials(user.name)) + '</span><strong>' + escapeHtml(user.name) + '</strong></div></td><td>' + escapeHtml(user.username) + '</td><td><span class="pill ' + rolePillClass(user) + '">' + escapeHtml(roleName(user)) + '</span></td><td>' + count + " jadwal bulan ini</td><td>" + (user.mustChangePassword ? '<span class="pill gold">Ganti kata sandi</span>' : '<span class="pill green">Aktif</span>') + '</td><td><button class="button secondary small" data-reset-password="' + escapeHtml(user.id) + '">Reset sandi</button>' + addRoleButton + ' <button class="button danger small" data-delete-user="' + escapeHtml(user.id) + '">Hapus</button></td></tr>';
         }).join("");
         return pageHeading("Pengguna", "Buat dan kelola akun imam serta muadzin.", '<button class="button" data-action="add-user">＋ Tambah pengguna</button>') +
-          '<section class="panel table-panel"><div class="table-toolbar"><h2>Daftar pengguna <span class="pill">' + state.users.filter(function (user) { return user.role !== "admin"; }).length + '</span></h2><input id="user-search" class="control" style="width:210px;padding:8px 10px;font-size:10px" placeholder="Cari nama atau akun" value="' + escapeHtml(searchTerm) + '"></div>' +
+          '<section class="panel table-panel"><div class="table-toolbar"><h2>Daftar pengguna <span class="pill">' + state.users.filter(function (user) { return user.role !== "admin"; }).length + '</span></h2><div class="filters"><input id="user-search" class="control" style="width:210px;padding:8px 10px;font-size:10px" placeholder="Cari nama atau akun" value="' + escapeHtml(searchTerm) + '"><button class="button secondary" data-action="export-credentials-pdf">Ekspor kredensial PDF</button></div></div>' +
           (rows ? '<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Jadwal</th><th>Akun</th><th>Aksi</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : emptyState("Belum ada pengguna", "Tambahkan akun baru untuk mulai menyusun jadwal.")) + "</section>" +
+          '<div class="callout"><strong>Ekspor kredensial mereset semua akun pengguna</strong>PDF berisi nama pengguna dan kata sandi awal yang sama untuk seluruh akun non-admin. Kata sandi lama dan sesi aktif akan dibatalkan; setiap pengguna wajib mengganti kata sandi setelah masuk.</div>' +
           '<div class="callout"><strong>Reset kata sandi pengguna</strong>Jika pengguna lupa kata sandi, pilih <b>Reset sandi</b> pada akunnya. Kata sandi akan kembali ke <b>attaqwajateng</b> dan pengguna wajib menggantinya saat masuk lagi.</div>';
       }
 
@@ -1339,6 +1348,7 @@
             if (button.dataset.action === "add-schedule") showAddSchedule();
             if (button.dataset.action === "export-csv") exportCsv();
             if (button.dataset.action === "export-pdf") window.print();
+            if (button.dataset.action === "export-credentials-pdf") exportCredentialsPdf(button);
           });
         });
         document.querySelectorAll("[data-go]").forEach(function (button) {
@@ -1539,6 +1549,50 @@
           toast("Kata sandi " + user.name + " direset ke kata sandi awal.");
         } catch (error) {
           toast(error.message);
+        }
+      }
+
+      async function exportCredentialsPdf(button) {
+        const users = state.users.filter(function (user) { return user.role !== "admin"; });
+        if (!users.length) {
+          toast("Belum ada akun pengguna non-admin untuk diekspor.");
+          return;
+        }
+        if (!window.confirm("Reset kata sandi SEMUA akun non-admin ke attaqwajateng dan cabut sesi aktifnya? PDF akan berisi semua nama pengguna dan kata sandi awal. Setiap pengguna wajib mengganti kata sandi setelah masuk. Lanjutkan?")) return;
+        button.disabled = true;
+        try {
+          const result = await postData({ action: "reset-all-passwords" }, false);
+          if (!Array.isArray(result.users) || !result.users.length) {
+            throw new Error("Server tidak mengembalikan daftar akun untuk PDF.");
+          }
+          const resetIds = new Set(result.users.map(function (user) { return user.id; }));
+          state.users = state.users.filter(function (user) { return !resetIds.has(user.id); }).concat(result.users);
+          renderPage();
+
+          const rows = result.users.map(function (user) {
+            return "<tr><td>" + escapeHtml(user.name) + "</td><td>" + escapeHtml(user.username) + "</td><td>" + escapeHtml(roleName(user)) + "</td><td>" + escapeHtml(INITIAL_PASSWORD) + "</td></tr>";
+          }).join("");
+          const printRoot = document.createElement("section");
+          printRoot.id = "credential-print";
+          printRoot.className = "credential-print";
+          printRoot.innerHTML = "<h1>Kredensial Akun SICETAQ</h1>" +
+            "<p>Dibuat " + escapeHtml(new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })) + ". Kata sandi awal pada daftar ini sama untuk semua akun dan wajib diganti setelah login pertama.</p>" +
+            "<table><thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Kata sandi awal</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+            "<p>Simpan dan bagikan dokumen ini secara aman kepada masing-masing pemilik akun.</p>";
+          document.body.appendChild(printRoot);
+          const cleanup = function () {
+            document.body.classList.remove("printing-credentials");
+            printRoot.remove();
+          };
+          window.addEventListener("afterprint", cleanup, { once: true });
+          document.body.classList.add("printing-credentials");
+          window.print();
+          toast("Kata sandi semua akun telah direset. Simpan PDF melalui dialog cetak.");
+        } catch (error) {
+          console.error("Gagal menyiapkan PDF kredensial SICETAQ.", error);
+          toast(error.message || "Ekspor kredensial gagal.");
+        } finally {
+          if (button.isConnected) button.disabled = false;
         }
       }
 

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hashSecret, HttpError, requirePasswordChangeAllowed, requireSameOrigin, verifySecret, verifySetupToken } from "../lib/server.js";
+import { hashSecret, HttpError, INITIAL_PASSWORD, requirePasswordChangeAllowed, requireSameOrigin, verifySecret, verifySetupToken } from "../lib/server.js";
 import { initializeSchema, SCHEMA_STATEMENTS } from "../lib/schema.js";
+import { resetAllUserPasswords } from "../api/data.js";
 
 test("secret hashes verify without storing plaintext", async () => {
   const secret = "012345";
@@ -44,6 +45,41 @@ test("users required to change their initial password cannot use Quran progress"
     (error) => error instanceof HttpError && error.status === 403
   );
   assert.doesNotThrow(() => requirePasswordChangeAllowed({ role: "admin", mustChangePassword: false }, "quran-progress"));
+});
+
+test("bulk credential reset hashes the shared initial password and invalidates user sessions", async () => {
+  const updatedRows = [
+    { id: "user-2", name: "Zahra", username: "zahra", role: "imam", roles: ["imam"], must_change_password: true },
+    { id: "user-1", name: "Ahmad", username: "ahmad", role: "muadzin", roles: ["muadzin"], must_change_password: true }
+  ];
+  const queries = [];
+  const sql = (strings, ...values) => {
+    const query = { text: strings.join("?"), values };
+    queries.push(query);
+    return Promise.resolve(query.text.includes("UPDATE users") ? updatedRows : []);
+  };
+  sql.transaction = async (statements) => Promise.all(statements);
+
+  const users = await resetAllUserPasswords(sql);
+
+  assert.deepEqual(users.map((user) => user.username), ["ahmad", "zahra"]);
+  assert.ok(users.every((user) => user.mustChangePassword));
+  assert.equal(queries.length, 2);
+  assert.match(queries[0].text, /WHERE role <> 'admin'/);
+  assert.match(queries[0].text, /must_change_password = TRUE/);
+  assert.notEqual(queries[0].values[0], INITIAL_PASSWORD);
+  assert.equal(await verifySecret(INITIAL_PASSWORD, queries[0].values[0]), true);
+  assert.match(queries[1].text, /DELETE FROM sessions/);
+  assert.match(queries[1].text, /role <> 'admin'/);
+});
+
+test("bulk credential reset rejects an empty non-admin account list", async () => {
+  const sql = () => Promise.resolve([]);
+  sql.transaction = async (statements) => Promise.all(statements);
+  await assert.rejects(
+    resetAllUserPasswords(sql),
+    (error) => error instanceof HttpError && error.status === 404
+  );
 });
 
 test("automatic database schema matches the manual SQL reference", () => {
