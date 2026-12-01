@@ -5,10 +5,14 @@ import { QURAN_AYAH_COUNTS } from "../lib/quran-murojaah.js";
 
 test("bundled Quran reader data contains every surah and ayah with licensed source metadata", async () => {
   const index = JSON.parse(await readFile(new URL("../assets/quran/index.json", import.meta.url), "utf8"));
+  const quranFont = await readFile(new URL("../assets/quran/fonts/NotoNaskhArabic.ttf", import.meta.url));
+  const fontLicense = await readFile(new URL("../assets/quran/fonts/OFL.txt", import.meta.url), "utf8");
   assert.equal(index.totalSurahs, 114);
   assert.equal(index.totalAyahs, 6236);
   assert.equal(index.surahs.length, 114);
   assert.deepEqual(index.surahs.map((surah) => surah.ayahCount), QURAN_AYAH_COUNTS);
+  assert.equal(quranFont.readUInt32BE(0), 0x00010000);
+  assert.match(fontLicense, /SIL OPEN FONT LICENSE Version 1\.1/);
   assert.equal(index.sources.meaning.edition, "indonesian_affairs");
   assert.equal(index.sources.meaning.version, "1.0.1");
   assert.equal(index.sources.tafsir.edition, "indonesian_mokhtasar");

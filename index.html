@@ -6,6 +6,14 @@
   <meta name="theme-color" content="#701c35">
   <title>SICETAQ — Sistem Cerdas Taqwa</title>
   <style>
+    @font-face {
+      font-family: "Noto Naskh Arabic";
+      src: url("/assets/quran/fonts/NotoNaskhArabic.ttf") format("truetype");
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+    }
+
     :root {
       color-scheme: light;
       --ink: #321d24;
@@ -163,7 +171,7 @@
     .quran-ayah { padding: 16px 18px; border: 1px solid #efe2e3; border-radius: 12px; background: linear-gradient(145deg, #fff, #fdf8f6); box-shadow: 0 5px 13px rgba(91,31,51,.06); }
     .quran-ayah-heading { display: flex; justify-content: flex-start; margin-bottom: 12px; }
     .quran-ayah-number { min-width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--burgundy); background: var(--rose); border-radius: 50%; box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(112,32,57,.1); font-size: 10px; font-weight: 800; }
-    .quran-arabic { margin: 0; color: #321d24; direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Times New Roman", serif; font-size: clamp(24px, 3vw, 32px); line-height: 2.15; word-spacing: 3px; }
+    .quran-arabic { margin: 0; color: #321d24; direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Times New Roman", serif; font-size: clamp(24px, 3vw, 32px); line-height: 2.25; word-spacing: 3px; }
     .tajweed-legend { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; }
     .tajweed-legend span { padding: 5px 8px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
     .quran-translation, .quran-tafsir { margin: 12px 0 0; color: #59464c; font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
@@ -245,7 +253,7 @@
       .quran-progress-grid { grid-template-columns: 1fr; }
       .quran-toolbar .field { min-width: min(100%, 150px); }
       .quran-ayah { padding: 13px; }
-      .quran-arabic { font-size: 25px; line-height: 2; }
+      .quran-arabic { font-size: 25px; line-height: 2.15; }
       .quran-page-controls { width: 100%; justify-content: space-between; }
       .filters { width: 100%; }
       .filters input, .filters select { flex: 1; min-width: 110px; }
@@ -1150,7 +1158,7 @@
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
         return '<div class="quran-source-label">' + escapeHtml(metadata.name) + " · " + metadata.ayahCount + " ayat · " + escapeHtml(modeDescription) + "</div>" +
           '<div class="quran-reading-list">' + rows + "</div>" + legend +
-          '<p class="quran-source-label">Teks Arab dan anotasi tajwid: Quran Tajweed Engine, teks dari KFGQPC. Terjemahan: ' + escapeHtml(source.meaning.publisher) + ", " + escapeHtml(source.meaning.provider) + " versi " + escapeHtml(source.meaning.version) +
+          '<p class="quran-source-label">Teks Arab dan anotasi tajwid: Quran Tajweed Engine, teks dari KFGQPC. Font Arab: <a href="https://github.com/notofonts/arabic" target="_blank" rel="noopener noreferrer">Noto Naskh Arabic</a> (SIL OFL 1.1). Terjemahan: ' + escapeHtml(source.meaning.publisher) + ", " + escapeHtml(source.meaning.provider) + " versi " + escapeHtml(source.meaning.version) +
           ' · <a href="' + escapeHtml(source.quran.projectUrl) + '" target="_blank" rel="noopener noreferrer">Sumber teks dan tajwid</a> · <a href="' + escapeHtml(source.meaning.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber terjemahan</a> · <a href="' + escapeHtml(source.tafsir.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber tafsir</a></p>';
       }
 
