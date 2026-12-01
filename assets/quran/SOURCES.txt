@@ -13,7 +13,8 @@ does not redistribute that project's English translations.
 
 Verification status: SICETAQ has not independently audited each tajweed
 annotation against KFGQPC's At-Tajweed al-Muyassar. The annotations should not
-be described as a scholarly certification.
+be described as a scholarly certification and are hidden in the reader until
+that review is complete.
 KFGQPC reference: https://epub.qurancomplex.gov.sa/issues/books/TajweedMuyassar/
 
 MIT License

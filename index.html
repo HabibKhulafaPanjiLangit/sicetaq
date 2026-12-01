@@ -172,10 +172,7 @@
     .quran-ayah-heading { display: flex; justify-content: flex-start; margin-bottom: 12px; }
     .quran-ayah-number { min-width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--burgundy); background: var(--rose); border-radius: 50%; box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(112,32,57,.1); font-size: 10px; font-weight: 800; }
     .quran-arabic { margin: 0; color: #321d24; direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Times New Roman", serif; font-size: clamp(24px, 3vw, 32px); line-height: 2.25; word-spacing: 3px; }
-    .quran-arabic-plain { display: none; }
-    .quran-ayah-tajweed { display: none; }
-    .tajweed-legend { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; }
-    .tajweed-legend span { padding: 5px 8px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
+    .quran-arabic-plain { display: inline; }
     .quran-translation, .quran-tafsir { margin: 12px 0 0; color: #59464c; font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
     .quran-tafsir { padding: 13px; background: #faf3ee; border-left: 3px solid var(--gold); border-radius: 8px; }
     .quran-source-label { margin-top: 8px; color: #8a787d; font-size: 9px; line-height: 1.6; }
@@ -256,12 +253,6 @@
       .quran-toolbar .field { min-width: min(100%, 150px); }
       .quran-ayah { padding: 13px; }
       .quran-arabic { font-size: 25px; line-height: 2.15; }
-      .quran-arabic-tajweed { display: none; }
-      .quran-arabic-plain { display: inline; }
-      .tajweed-legend { display: none; }
-      .quran-ayah-tajweed { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; }
-      .quran-ayah-tajweed .quran-tajweed-rule { padding: 3px 6px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
-      .quran-tajweed-caption { color: #8a787d; font-size: 9px; }
       .quran-page-controls { width: 100%; justify-content: space-between; }
       .filters { width: 100%; }
       .filters input, .filters select { flex: 1; min-width: 110px; }
@@ -1116,55 +1107,12 @@
           '<section class="panel"><div class="panel-header"><div><h2>' + (currentUser.role === "admin" ? "Progres murojaah pengguna" : "Catatan murojaah saya") + '</h2><p>' + (currentUser.role === "admin" ? "Admin dapat melihat progres yang dicatat setiap akun." : "Progres ini hanya dapat dilihat oleh Anda dan administrator.") + "</p></div>" + adminFilter + '</div><div id="quran-progress-content"><div class="empty-state">Memuat catatan murojaah...</div></div></section></div>';
       }
 
-      function renderTajweedArabic(ayah) {
-        const text = ayah.textArabic;
-        const rules = {};
-        (quranCatalog.tajweedRules || []).forEach(function (rule) { rules[rule.id] = rule; });
-        let output = "";
-        let cursor = 0;
-        (ayah.tajweed || []).forEach(function (annotation) {
-          if (
-            !Number.isInteger(annotation.start) ||
-            !Number.isInteger(annotation.end) ||
-            annotation.start < cursor ||
-            annotation.end <= annotation.start ||
-            annotation.end > text.length
-          ) return;
-          const rule = rules[annotation.rule];
-          const color = rule && /^#[0-9a-f]{6}$/i.test(rule.colorHex) ? rule.colorHex : "#842b45";
-          output += escapeHtml(text.slice(cursor, annotation.start));
-          output += '<span class="tajweed-mark" style="color:' + color + '" title="' + escapeHtml(rule ? rule.title : annotation.rule) + '">' + escapeHtml(text.slice(annotation.start, annotation.end)) + "</span>";
-          cursor = annotation.end;
-        });
-        return output + escapeHtml(text.slice(cursor));
-      }
-
       function renderQuranVerses(surahData) {
         const metadata = quranCatalog.surahs[quranSurahNumber - 1];
         const firstAyahIndex = (quranPageNumber - 1) * QURAN_PAGE_SIZE;
         const verses = surahData.ayahs.slice(firstAyahIndex, firstAyahIndex + QURAN_PAGE_SIZE);
         const source = quranCatalog.sources;
-        const rulesById = {};
-        (quranCatalog.tajweedRules || []).forEach(function (rule) { rulesById[rule.id] = rule; });
-        const legend = quranMode === "murojaah"
-          ? '<div class="tajweed-legend">' + quranCatalog.tajweedRules.map(function (rule) {
-            return '<span style="color:' + escapeHtml(rule.colorHex) + '" title="' + escapeHtml(rule.description || rule.title) + '">' + escapeHtml(rule.title) + "</span>";
-          }).join("") + "</div>"
-          : "";
         const rows = verses.map(function (ayah) {
-          const seenRules = new Set();
-          const mobileTajweedRules = quranMode === "murojaah"
-            ? (ayah.tajweed || []).map(function (annotation) {
-              const rule = rulesById[annotation.rule];
-              if (!rule || seenRules.has(rule.id)) return "";
-              seenRules.add(rule.id);
-              const color = /^#[0-9a-f]{6}$/i.test(rule.colorHex) ? rule.colorHex : "#842b45";
-              return '<span class="quran-tajweed-rule" style="color:' + color + '" title="' + escapeHtml(rule.description || rule.title) + '">' + escapeHtml(rule.title) + "</span>";
-            }).filter(Boolean).join("")
-            : "";
-          const mobileTajweed = mobileTajweedRules
-            ? '<div class="quran-ayah-tajweed"><span class="quran-tajweed-caption">Hukum tajwid:</span>' + mobileTajweedRules + "</div>"
-            : "";
           const translation = quranMode === "makna" || quranMode === "kultum"
             ? '<p class="quran-translation" lang="id">' + escapeHtml(ayah.meaning) + "</p>" +
               (ayah.meaningFootnotes ? '<p class="quran-source-label">Catatan terjemahan: ' + escapeHtml(ayah.meaningFootnotes) + "</p>" : "")
@@ -1175,17 +1123,17 @@
               '<p class="quran-source-label">Tafsir Al-Mukhtasar · ' + escapeHtml(source.tafsir.publisher) + " · " + escapeHtml(source.tafsir.provider) + "</p>"
             : "";
           return '<article class="quran-ayah"><div class="quran-ayah-heading"><span class="quran-ayah-number">' + ayah.number + "</span></div>" +
-            '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + mobileTajweed + translation + tafsir + "</article>";
+            '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + translation + tafsir + "</article>";
         }).join("");
         const modeDescription = quranMode === "murojaah"
-          ? "Murojaah: warna tajwid mengikuti dataset sumber; anotasi belum diaudit per ayat oleh SICETAQ terhadap rujukan KFGQPC."
+          ? "Murojaah: warna dan label tajwid disembunyikan sampai anotasi diaudit; tanda waqaf asli tetap ditampilkan."
           : quranMode === "makna"
             ? "Makna: teks Arab dan terjemahan Kementerian Agama Republik Indonesia."
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
         return '<div class="quran-source-label">' + escapeHtml(metadata.name) + " · " + metadata.ayahCount + " ayat · " + escapeHtml(modeDescription) + "</div>" +
-          '<div class="quran-reading-list">' + rows + "</div>" + legend +
-          '<p class="quran-note">Catatan tajwid: warna mengikuti anotasi Quran Tajweed Engine. SICETAQ belum memverifikasi letak setiap anotasi terhadap buku resmi KFGQPC <a href="https://epub.qurancomplex.gov.sa/issues/books/TajweedMuyassar/" target="_blank" rel="noopener noreferrer">At-Tajweed al-Muyassar</a>. Gunakan sebagai alat bantu belajar, bukan pengganti talaqqi kepada guru.</p>' +
-          '<p class="quran-source-label">Teks Arab dan anotasi tajwid: Quran Tajweed Engine, teks dari KFGQPC. Font Arab: <a href="https://github.com/notofonts/arabic" target="_blank" rel="noopener noreferrer">Noto Naskh Arabic</a> (SIL OFL 1.1). Terjemahan: ' + escapeHtml(source.meaning.publisher) + ", " + escapeHtml(source.meaning.provider) + " versi " + escapeHtml(source.meaning.version) +
+          '<div class="quran-reading-list">' + rows + "</div>" +
+          '<p class="quran-note">Warna dan label hukum tajwid sementara disembunyikan karena anotasi yang tersedia belum diverifikasi satu per satu terhadap rujukan KFGQPC <a href="https://epub.qurancomplex.gov.sa/issues/books/TajweedMuyassar/" target="_blank" rel="noopener noreferrer">At-Tajweed al-Muyassar</a>. Teks Arab dan tanda waqaf dari sumber tetap dipertahankan. Untuk belajar bacaan, tetap gunakan talaqqi kepada guru yang kompeten.</p>' +
+          '<p class="quran-source-label">Teks Arab: Quran Tajweed Engine, dikreditkan ke KFGQPC. Anotasi tajwid pihak ketiga tersedia dalam data sumber tetapi belum ditampilkan. Font Arab: <a href="https://github.com/notofonts/arabic" target="_blank" rel="noopener noreferrer">Noto Naskh Arabic</a> (SIL OFL 1.1). Terjemahan: ' + escapeHtml(source.meaning.publisher) + ", " + escapeHtml(source.meaning.provider) + " versi " + escapeHtml(source.meaning.version) +
           ' · <a href="' + escapeHtml(source.quran.projectUrl) + '" target="_blank" rel="noopener noreferrer">Sumber teks dan tajwid</a> · <a href="' + escapeHtml(source.meaning.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber terjemahan</a> · <a href="' + escapeHtml(source.tafsir.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber tafsir</a></p>';
       }
 
@@ -1271,7 +1219,7 @@
             reader.innerHTML = renderQuranVerses(surahData);
             const firstAyahIndex = (quranPageNumber - 1) * QURAN_PAGE_SIZE;
             const pageAyahs = surahData.ayahs.slice(firstAyahIndex, firstAyahIndex + QURAN_PAGE_SIZE);
-            window.sicetaqApplyQuranTajweedHighlights(reader, pageAyahs, quranCatalog.tajweedRules);
+            window.sicetaqApplyQuranWaqfHighlights(reader, pageAyahs);
           }
           if (progress) {
             progress.innerHTML = renderQuranProgressList();
