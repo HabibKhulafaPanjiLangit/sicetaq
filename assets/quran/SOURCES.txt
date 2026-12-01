@@ -11,6 +11,11 @@ under the MIT License. Its Arabic Quran text is preserved unchanged. SICETAQ
 uses only the Arabic text, tajweed annotations, and tajweed rule colors; it
 does not redistribute that project's English translations.
 
+Verification status: SICETAQ has not independently audited each tajweed
+annotation against KFGQPC's At-Tajweed al-Muyassar. The annotations should not
+be described as a scholarly certification.
+KFGQPC reference: https://epub.qurancomplex.gov.sa/issues/books/TajweedMuyassar/
+
 MIT License
 
 Copyright (c) 2026 Abubakr Elmallah

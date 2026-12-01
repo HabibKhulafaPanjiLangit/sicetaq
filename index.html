@@ -1178,12 +1178,13 @@
             '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + mobileTajweed + translation + tafsir + "</article>";
         }).join("");
         const modeDescription = quranMode === "murojaah"
-          ? "Murojaah: warna tajwid langsung pada teks Arab, tanda waqaf dari teks sumber, dan daftar hukum per ayat."
+          ? "Murojaah: warna tajwid mengikuti dataset sumber; anotasi belum diaudit per ayat oleh SICETAQ terhadap rujukan KFGQPC."
           : quranMode === "makna"
             ? "Makna: teks Arab dan terjemahan Kementerian Agama Republik Indonesia."
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
         return '<div class="quran-source-label">' + escapeHtml(metadata.name) + " · " + metadata.ayahCount + " ayat · " + escapeHtml(modeDescription) + "</div>" +
           '<div class="quran-reading-list">' + rows + "</div>" + legend +
+          '<p class="quran-note">Catatan tajwid: warna mengikuti anotasi Quran Tajweed Engine. SICETAQ belum memverifikasi letak setiap anotasi terhadap buku resmi KFGQPC <a href="https://epub.qurancomplex.gov.sa/issues/books/TajweedMuyassar/" target="_blank" rel="noopener noreferrer">At-Tajweed al-Muyassar</a>. Gunakan sebagai alat bantu belajar, bukan pengganti talaqqi kepada guru.</p>' +
           '<p class="quran-source-label">Teks Arab dan anotasi tajwid: Quran Tajweed Engine, teks dari KFGQPC. Font Arab: <a href="https://github.com/notofonts/arabic" target="_blank" rel="noopener noreferrer">Noto Naskh Arabic</a> (SIL OFL 1.1). Terjemahan: ' + escapeHtml(source.meaning.publisher) + ", " + escapeHtml(source.meaning.provider) + " versi " + escapeHtml(source.meaning.version) +
           ' · <a href="' + escapeHtml(source.quran.projectUrl) + '" target="_blank" rel="noopener noreferrer">Sumber teks dan tajwid</a> · <a href="' + escapeHtml(source.meaning.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber terjemahan</a> · <a href="' + escapeHtml(source.tafsir.providerUrl) + '" target="_blank" rel="noopener noreferrer">Sumber tafsir</a></p>';
       }
