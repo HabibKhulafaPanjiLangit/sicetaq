@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hashSecret, HttpError, requireSameOrigin, verifySecret, verifySetupToken } from "../lib/server.js";
+import { hashSecret, HttpError, requirePasswordChangeAllowed, requireSameOrigin, verifySecret, verifySetupToken } from "../lib/server.js";
 import { initializeSchema, SCHEMA_STATEMENTS } from "../lib/schema.js";
 
 test("secret hashes verify without storing plaintext", async () => {
@@ -38,6 +38,14 @@ test("mutating requests reject cross-origin origins", () => {
   }));
 });
 
+test("users required to change their initial password cannot use Quran progress", () => {
+  assert.throws(
+    () => requirePasswordChangeAllowed({ role: "imam", mustChangePassword: true }, "quran-progress"),
+    (error) => error instanceof HttpError && error.status === 403
+  );
+  assert.doesNotThrow(() => requirePasswordChangeAllowed({ role: "admin", mustChangePassword: false }, "quran-progress"));
+});
+
 test("automatic database schema matches the manual SQL reference", () => {
   const manualStatements = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8")
     .split(";")
@@ -55,6 +63,7 @@ test("automatic schema bootstrap creates missing tables and skips a complete sch
     "recurring_prayer_rules",
     "schedules",
     "attendance",
+    "quran_murojaah",
     "sessions",
     "login_attempts",
     "recurring_prayer_profile"

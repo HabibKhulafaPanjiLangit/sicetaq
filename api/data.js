@@ -8,6 +8,7 @@ import {
   json,
   publicUser,
   readJson,
+  requirePasswordChangeAllowed,
   requireMethod,
   requireSameOrigin,
   requireUser,
@@ -354,12 +355,6 @@ async function getState(sql, user) {
 
 function requireAdmin(user) {
   if (user.role !== "admin") throw new HttpError(403, "Hanya administrator yang dapat melakukan tindakan ini.");
-}
-
-function requirePasswordChangeAllowed(user, action) {
-  if (user.role !== "admin" && user.mustChangePassword && action !== "change-password") {
-    throw new HttpError(403, "Ganti kata sandi awal sebelum menggunakan fitur lainnya.");
-  }
 }
 
 async function createUser(sql, body) {

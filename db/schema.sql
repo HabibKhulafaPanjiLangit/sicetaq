@@ -68,6 +68,22 @@ CREATE TABLE IF NOT EXISTS attendance (
 
 CREATE INDEX IF NOT EXISTS attendance_user_idx ON attendance(user_id);
 
+CREATE TABLE IF NOT EXISTS quran_murojaah (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  surah_number SMALLINT NOT NULL CHECK (surah_number BETWEEN 1 AND 114),
+  start_ayah SMALLINT NOT NULL CHECK (start_ayah >= 1),
+  end_ayah SMALLINT NOT NULL CHECK (end_ayah >= start_ayah),
+  status TEXT NOT NULL CHECK (status IN ('sedang_diproses', 'lancar', 'ulang_lagi')),
+  notes TEXT NOT NULL DEFAULT '' CHECK (char_length(notes) <= 500),
+  session_date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, surah_number, start_ayah, end_ayah)
+);
+
+CREATE INDEX IF NOT EXISTS quran_murojaah_user_date_idx ON quran_murojaah(user_id, session_date DESC);
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

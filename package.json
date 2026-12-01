@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "npx vercel dev",
-    "test": "node --test"
+    "test": "node --test",
+    "prepare:quran": "node scripts/prepare-quran-assets.mjs"
   },
   "engines": {
     "node": ">=20"

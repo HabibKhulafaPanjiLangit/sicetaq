@@ -61,6 +61,14 @@ Data versi lama yang tersimpan di `localStorage` browser tidak otomatis dipindah
 - Rekap bulanan membedakan Imam/Muadzin untuk masing-masing waktu salat, termasuk hadir, tidak hadir, Alfa, backup, dan menunggu.
 - **Excel** mengunduh CSV yang dapat dibuka di Excel. **PDF** membuka dialog cetak browser; pilih **Simpan sebagai PDF**.
 
+## Al-Qur'an dan murojaah
+
+- Pembaca mencakup 114 surah / 6.236 ayat, dengan teks Arab dan warna tajwid. Navigasi dibagi 24 ayat per halaman agar tetap ringan.
+- **Murojaah** menampilkan Arab dan tajwid; **Makna** menambahkan terjemahan Kementerian Agama RI; **Kultum** menampilkan terjemahan dan satu tafsir berbahasa Indonesia, Al-Mukhtasar. Tafsir tersebut merupakan satu sumber terpilih, bukan rangkuman seluruh pendapat ulama.
+- Pengguna mencatat rentang ayat, tanggal, status, dan catatan singkat. Catatan pengguna hanya terlihat oleh pemilik dan admin; admin dapat melihat semua catatan dan juga mencatat murojaah untuk akun adminnya.
+- Konten dibundel sebagai aset SICETAQ dan pembaca tidak memanggil layanan Quran eksternal saat dibuka. Situs tetap memerlukan koneksi untuk dimuat dan untuk menyimpan progres ke database.
+- Aset serta atribusi sumber disimpan di `assets/quran/`; perbarui dengan `npm run prepare:quran` setelah meninjau sumber dan ketentuan penggunaannya. Script ini mengambil teks/tajwid dari revisi yang dipatok dan teks Indonesia dari QuranEnc. Lihat `assets/quran/SOURCES.txt`; jangan mengubah teks sumber Al-Qur'an, terjemahan, atau tafsir.
+
 ## Branding
 
 Logo SICETAQ transparan tersimpan di `assets/sicetaq-logo.png`. Kredit developer ditampilkan pada halaman login dan footer aplikasi.
