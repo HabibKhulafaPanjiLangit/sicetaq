@@ -56,7 +56,8 @@ test("automatic schema bootstrap creates missing tables and skips a complete sch
     "schedules",
     "attendance",
     "sessions",
-    "login_attempts"
+    "login_attempts",
+    "recurring_prayer_profile"
   ];
   const makeSql = (existing) => {
     const executed = [];
@@ -71,6 +72,13 @@ test("automatic schema bootstrap creates missing tables and skips a complete sch
   const blankDatabase = makeSql(Object.fromEntries(tableNames.map((name) => [name, null])));
   await initializeSchema(blankDatabase.sql);
   assert.deepEqual(blankDatabase.executed, SCHEMA_STATEMENTS);
+
+  const legacyDatabase = makeSql(Object.fromEntries(tableNames.map((name) => [
+    name,
+    name === "recurring_prayer_profile" ? null : name
+  ])));
+  await initializeSchema(legacyDatabase.sql);
+  assert.deepEqual(legacyDatabase.executed, SCHEMA_STATEMENTS);
 
   const readyDatabase = makeSql(Object.fromEntries(tableNames.map((name) => [name, name])));
   await initializeSchema(readyDatabase.sql);

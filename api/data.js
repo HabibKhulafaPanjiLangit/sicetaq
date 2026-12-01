@@ -18,6 +18,7 @@ import {
 import { calculatePrayerTime } from "../lib/prayer-times.js";
 
 const VALID_ROLES = ["imam", "muadzin"];
+const PRAYER_CALCULATION_PROFILE = "muhammadiyah-v1";
 const PRAYER_KEYS = {
   Subuh: "fajr",
   Dzuhur: "dhuhr",
@@ -131,6 +132,23 @@ function scheduleOccurrencesQuery(sql, occurrences) {
   `;
 }
 
+function scheduleTimesUpdateQuery(sql, updates, today) {
+  return sql`
+    UPDATE schedules AS schedule
+    SET time = updated_values.time::time
+    FROM jsonb_to_recordset(${JSON.stringify(updates)}::jsonb) AS updated_values(
+      id text,
+      time text
+    )
+    WHERE schedule.id = updated_values.id
+      AND schedule.date >= ${today}::date
+      AND NOT EXISTS (
+        SELECT 1 FROM attendance
+        WHERE attendance.schedule_id = schedule.id
+      )
+  `;
+}
+
 async function extendRecurringSchedules(sql) {
   const endDate = recurringEndDate();
   const today = todayInJakarta();
@@ -175,6 +193,19 @@ async function extendRecurringSchedules(sql) {
         WHERE schedule.id = rule.id || '@' || TO_CHAR(day, 'YYYY-MM-DD')
       )
   `;
+  const outdatedPrayerOccurrences = await sql`
+    SELECT schedule.id, TO_CHAR(schedule.date, 'YYYY-MM-DD') AS date,
+      prayer_rule.prayer_key, prayer_rule.latitude, prayer_rule.longitude, prayer_rule.time_zone
+    FROM schedules schedule
+    JOIN recurring_prayer_rules prayer_rule
+      ON prayer_rule.recurring_rule_id = schedule.recurring_rule_id
+    WHERE prayer_rule.calculation_profile <> ${PRAYER_CALCULATION_PROFILE}
+      AND schedule.date >= ${today}::date
+      AND NOT EXISTS (
+        SELECT 1 FROM attendance
+        WHERE attendance.schedule_id = schedule.id
+      )
+  `;
   const occurrences = [];
   for (const occurrence of missingPrayerOccurrences) {
     occurrences.push({
@@ -194,8 +225,32 @@ async function extendRecurringSchedules(sql) {
       )
     });
   }
+  const updatedTimes = outdatedPrayerOccurrences.map((occurrence) => ({
+    id: occurrence.id,
+    time: calculatePrayerTime(
+      occurrence.prayer_key,
+      {
+        latitude: Number(occurrence.latitude),
+        longitude: Number(occurrence.longitude),
+        timeZone: occurrence.time_zone
+      },
+      occurrence.date
+    )
+  }));
+  const statements = [];
   for (let index = 0; index < occurrences.length; index += 500) {
-    await scheduleOccurrencesQuery(sql, occurrences.slice(index, index + 500));
+    statements.push(scheduleOccurrencesQuery(sql, occurrences.slice(index, index + 500)));
+  }
+  for (let index = 0; index < updatedTimes.length; index += 500) {
+    statements.push(scheduleTimesUpdateQuery(sql, updatedTimes.slice(index, index + 500), today));
+  }
+  statements.push(sql`
+    UPDATE recurring_prayer_rules
+    SET calculation_profile = ${PRAYER_CALCULATION_PROFILE}
+    WHERE calculation_profile <> ${PRAYER_CALCULATION_PROFILE}
+  `);
+  if (statements.length) {
+    await sql.transaction(statements);
   }
 }
 
@@ -399,10 +454,11 @@ async function createSchedule(sql, body) {
   if (prayerKey) {
     statements.push(sql`
       INSERT INTO recurring_prayer_rules (
-        recurring_rule_id, prayer_key, latitude, longitude, time_zone
+        recurring_rule_id, prayer_key, latitude, longitude, time_zone, calculation_profile
       )
       VALUES (
-        ${ruleId}, ${prayerKey}, ${location.latitude}, ${location.longitude}, ${location.timeZone}
+        ${ruleId}, ${prayerKey}, ${location.latitude}, ${location.longitude},
+        ${location.timeZone}, ${PRAYER_CALCULATION_PROFILE}
       )
     `);
     const occurrences = buildPrayerOccurrences(

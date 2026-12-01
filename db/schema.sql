@@ -37,8 +37,12 @@ CREATE TABLE IF NOT EXISTS recurring_prayer_rules (
   latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
   longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
   time_zone TEXT NOT NULL,
+  calculation_profile TEXT NOT NULL DEFAULT 'kemenag-v1',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE recurring_prayer_rules
+  ADD COLUMN IF NOT EXISTS calculation_profile TEXT NOT NULL DEFAULT 'kemenag-v1';
 
 CREATE TABLE IF NOT EXISTS schedules (
   id TEXT PRIMARY KEY,
