@@ -63,7 +63,7 @@ Data versi lama yang tersimpan di `localStorage` browser tidak otomatis dipindah
 
 ## Al-Qur'an dan murojaah
 
-- Pembaca mencakup 114 surah / 6.236 ayat. Di layar lebar teks Arab memakai warna tajwid; di HP teks dijaga utuh dan hukum tajwid ditampilkan sebagai label berwarna per ayat agar sambungan huruf tetap benar. Navigasi dibagi 24 ayat per halaman dan tombol berikut/sebelumnya berpindah surah saat mencapai batas surah.
+- Pembaca mencakup 114 surah / 6.236 ayat. Warna tajwid pada HP memakai rentang teks asli agar sambungan huruf tetap benar; tanda waqaf dari sumber teks dibedakan warnanya dan hukum tajwid tetap tersedia sebagai label per ayat. Browser tanpa CSS Custom Highlight tetap menampilkan teks utuh serta label hukum. Navigasi dibagi 24 ayat per halaman dan tombol berikut/sebelumnya berpindah surah saat mencapai batas surah.
 - **Murojaah** menampilkan Arab dan tajwid; **Makna** menambahkan terjemahan Kementerian Agama RI; **Kultum** menampilkan terjemahan dan satu tafsir berbahasa Indonesia, Al-Mukhtasar. Tafsir tersebut merupakan satu sumber terpilih, bukan rangkuman seluruh pendapat ulama.
 - Pengguna mencatat rentang ayat, tanggal, status, dan catatan singkat. Catatan pengguna hanya terlihat oleh pemilik dan admin; admin dapat melihat semua catatan dan juga mencatat murojaah untuk akun adminnya.
 - Konten dibundel sebagai aset SICETAQ dan pembaca tidak memanggil layanan Quran eksternal saat dibuka. Situs tetap memerlukan koneksi untuk dimuat dan untuk menyimpan progres ke database.

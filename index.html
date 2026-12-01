@@ -353,6 +353,7 @@
   <div id="toast-root"></div>
   <script src="assets/adhan.umd.min.js"></script>
   <script src="assets/quran/navigation.js"></script>
+  <script src="assets/quran/tajweed-highlights.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1177,7 +1178,7 @@
             '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + mobileTajweed + translation + tafsir + "</article>";
         }).join("");
         const modeDescription = quranMode === "murojaah"
-          ? "Murojaah: tajwid berwarna di layar lebar; di HP teks utuh dengan daftar hukum tajwid per ayat."
+          ? "Murojaah: warna tajwid langsung pada teks Arab, tanda waqaf dari teks sumber, dan daftar hukum per ayat."
           : quranMode === "makna"
             ? "Makna: teks Arab dan terjemahan Kementerian Agama Republik Indonesia."
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
@@ -1265,7 +1266,12 @@
           quranPageNumber = Math.min(quranPageNumber, maxPage);
           const reader = document.getElementById("quran-reader-content");
           const progress = document.getElementById("quran-progress-content");
-          if (reader) reader.innerHTML = renderQuranVerses(surahData);
+          if (reader) {
+            reader.innerHTML = renderQuranVerses(surahData);
+            const firstAyahIndex = (quranPageNumber - 1) * QURAN_PAGE_SIZE;
+            const pageAyahs = surahData.ayahs.slice(firstAyahIndex, firstAyahIndex + QURAN_PAGE_SIZE);
+            window.sicetaqApplyQuranTajweedHighlights(reader, pageAyahs, quranCatalog.tajweedRules);
+          }
           if (progress) {
             progress.innerHTML = renderQuranProgressList();
             bindQuranProgressDeleteActions();
