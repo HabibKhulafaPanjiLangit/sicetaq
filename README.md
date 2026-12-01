@@ -6,8 +6,9 @@ SICETAQ mengelola akun imam dan muadzin, jadwal per waktu salat, presensi, rekap
 
 1. Buat proyek Neon dan database Postgres.
 2. Buka **SQL Editor** Neon, jalankan seluruh isi `db/schema.sql` satu kali.
-3. Buat role database terpisah bernama `sicetaq_app` dengan password acak yang kuat. Jalankan `db/grants.sql` sebagai pemilik database, lalu gunakan pooled connection string untuk role `sicetaq_app`.
-4. Simpan connection string hanya sebagai environment variable `DATABASE_URL` pada Vercel atau file lokal yang tidak di-commit. Role aplikasi hanya memiliki izin baca/tulis tabel; jangan gunakan connection string pemilik database untuk API produksi.
+3. Di SQL Editor, jalankan `db/create-app-role.sql` sebagai pemilik database. Ini membuat role SQL terbatas; jangan buat `sicetaq_app` lewat tombol **Add role**, karena role dari Console dapat memperoleh hak admin Neon.
+4. Di pengelolaan roles Neon, atur/reset password untuk `sicetaq_app` dan simpan dengan aman. Kembali ke SQL Editor dan jalankan `db/grants.sql` sebagai pemilik database.
+5. Di **Connect** Neon, pilih branch, database, role `sicetaq_app`, dan pooled connection. Simpan connection string hanya sebagai environment variable `DATABASE_URL` pada Vercel atau file lokal yang tidak di-commit. Jangan gunakan connection string pemilik database untuk API produksi.
 
 ## Menjalankan lokal
 
