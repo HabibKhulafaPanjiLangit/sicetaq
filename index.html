@@ -247,10 +247,12 @@
       <form id="login-form">
         <div class="field"><label for="login-role">Jenis akun</label><select id="login-role" name="loginRole"><option value="admin">Administrator · PIN</option><option value="user">Pengguna · kata sandi</option></select></div>
         <div class="field hidden" id="login-username-field"><label for="login-username">Nama pengguna</label><input id="login-username" name="username" autocomplete="username" placeholder="Masukkan nama pengguna"></div>
+        <div class="field hidden" id="login-setup-token-field"><label for="login-setup-token">Token aktivasi awal</label><input id="login-setup-token" name="setupToken" type="password" autocomplete="off" placeholder="Minta token dari administrator sistem"></div>
         <div class="field"><label id="login-secret-label" for="login-password">PIN Admin</label><input id="login-password" name="password" type="password" autocomplete="off" inputmode="numeric" maxlength="6" required placeholder="Masukkan PIN admin"></div>
         <div class="field hidden" id="login-pin-confirm-field"><label for="login-pin-confirm">Ulangi PIN Admin</label><input id="login-pin-confirm" name="pinConfirm" type="password" autocomplete="off" inputmode="numeric" maxlength="6" placeholder="Ulangi PIN admin"></div>
-        <button id="login-submit" class="button login-submit" type="submit">Masuk ke SICETAQ <span>→</span></button>
+        <button id="login-submit" class="button login-submit" type="submit" disabled>Memuat…</button>
       </form>
+      <div id="backend-status" class="notice hidden" role="status" aria-live="polite"></div>
       <div class="login-copyright">Digital craftsmanship by Habib Khulafa.<br>© 2026. All rights reserved.</div>
     </div>
   </section>
@@ -264,7 +266,7 @@
       <div class="nav-label">Menu utama</div>
       <nav id="navigation" class="nav-list"></nav>
       <div class="side-bottom">
-        <div class="side-note"><strong>Presensi terintegrasi</strong>Perubahan kehadiran pengguna langsung tercatat pada rekap admin di browser ini.</div>
+        <div class="side-note"><strong>Presensi terintegrasi</strong>Perubahan kehadiran tersimpan di database bersama dan segera tampil pada dashboard admin.</div>
         <div class="side-user">
           <div id="side-avatar" class="avatar"></div>
           <div class="side-user-info"><strong id="side-name"></strong><span id="side-role"></span></div>
@@ -288,13 +290,7 @@
   <script>
     (function () {
       "use strict";
-      const STORAGE_KEY = "sicetaq.data.v1";
-      const SESSION_KEY = "sicetaq.session.v1";
       const INITIAL_PASSWORD = "attaqwajateng";
-      // Developer-only PIN reset: increment this version if the admin forgets the PIN.
-      const ADMIN_PIN_CONFIG_VERSION = "2";
-      const ADMIN_PIN_STORAGE_KEY = "sicetaq.admin.pin.v" + ADMIN_PIN_CONFIG_VERSION;
-      const RECURRING_MONTHS_AHEAD = 24;
       const TASK_SERVICES = [
         "Imam Subuh", "Imam Dzuhur", "Imam Ashar", "Imam Maghrib", "Imam Isya",
         "Muadzin Subuh", "Muadzin Dzuhur", "Muadzin Ashar", "Muadzin Maghrib", "Muadzin Isya"
@@ -305,46 +301,92 @@
         { id: "users", label: "Pengguna", icon: "♙", admin: true, user: false },
         { id: "report", label: "Rekap bulanan", icon: "▤", admin: true, user: false }
       ];
-      let state = loadState();
+      let state = emptyDataState();
       let currentUser = null;
+      let adminConfigured = false;
+      let backendReady = false;
       let activePage = "dashboard";
       let scheduleMonth = monthKey(new Date());
       let reportMonth = monthKey(new Date());
       let searchTerm = "";
-      let lastScheduleStatusSnapshot = "";
-      extendRecurringSchedules();
-
-      function loadState() {
-        try {
-          const saved = localStorage.getItem(STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.schedules)) {
-              const admin = parsed.users.find(function (user) { return user.role === "admin"; });
-              if (admin && Object.prototype.hasOwnProperty.call(admin, "password")) {
-                delete admin.password;
-                try {
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-                } catch (error) {
-                  console.error("Tidak dapat menghapus kata sandi admin lama dari penyimpanan.", error);
-                  window.alert("Kata sandi admin lama tidak dapat dibersihkan dari penyimpanan browser. Hapus data situs SICETAQ setelah mencatat jadwal dan presensi.");
-                }
-              }
-              if (!Array.isArray(parsed.attendance)) parsed.attendance = [];
-              if (!Array.isArray(parsed.recurringSchedules)) parsed.recurringSchedules = [];
-              return parsed;
-            }
-          }
-        } catch (error) {
-          console.error("Tidak dapat membaca data SICETAQ.", error);
-          window.alert("Data SICETAQ tidak dapat dibaca. Coba muat ulang halaman.");
-        }
+      function emptyDataState() {
         return {
           users: [{ id: "admin-initial", name: "Administrator", username: "admin", role: "admin", mustChangePassword: false }],
           schedules: [],
           recurringSchedules: [],
           attendance: []
         };
+      }
+
+      async function apiRequest(path, options) {
+        const requestOptions = Object.assign({ credentials: "same-origin" }, options || {});
+        requestOptions.headers = Object.assign({ Accept: "application/json" }, requestOptions.headers || {});
+        if (requestOptions.body && typeof requestOptions.body !== "string") {
+          requestOptions.headers["Content-Type"] = "application/json";
+          requestOptions.body = JSON.stringify(requestOptions.body);
+        }
+        let response;
+        try {
+          response = await fetch(path, requestOptions);
+        } catch (error) {
+          throw new Error("Tidak dapat terhubung ke SICETAQ. Periksa koneksi dan konfigurasi server.");
+        }
+        let result;
+        try {
+          result = await response.json();
+        } catch (error) {
+          throw new Error("Server mengirim respons yang tidak dapat dibaca.");
+        }
+        if (!response.ok) {
+          const failure = new Error(result && result.error ? result.error : "Permintaan gagal. Silakan coba lagi.");
+          failure.status = response.status;
+          throw failure;
+        }
+        return result;
+      }
+
+      async function refreshState() {
+        state = await apiRequest("/api/data");
+      }
+
+      async function postData(action) {
+        const result = await apiRequest("/api/data", { method: "POST", body: action });
+        if (result.user) currentUser = result.user;
+        try {
+          await refreshState();
+        } catch (error) {
+          throw new Error("Perubahan tersimpan, tetapi data terbaru gagal dimuat. Muat ulang halaman.");
+        }
+        return result;
+      }
+
+      function showBackendError(message) {
+        const status = document.getElementById("backend-status");
+        status.textContent = message;
+        status.classList.remove("hidden");
+        document.getElementById("login-submit").disabled = true;
+      }
+
+      async function initialize() {
+        try {
+          const session = await apiRequest("/api/auth/session");
+          adminConfigured = session.adminConfigured;
+          backendReady = true;
+          document.getElementById("backend-status").classList.add("hidden");
+          document.getElementById("login-submit").disabled = false;
+          updateLoginMode();
+          if (session.user) {
+            currentUser = session.user;
+            if (currentUser.role === "admin") {
+              await apiRequest("/api/data", { method: "POST", body: { action: "extend-recurring" } });
+            }
+            if (currentUser.mustChangePassword) state = emptyDataState();
+            else await refreshState();
+            setSession(currentUser);
+          }
+        } catch (error) {
+          showBackendError(error.message);
+        }
       }
 
       function schedulesForMonth(month) {
@@ -359,45 +401,6 @@
         return scheduleMonths().map(function (month) {
           return '<option value="' + month + '" ' + (month === selectedMonth ? "selected" : "") + ">" + escapeHtml(formatMonth(month)) + "</option>";
         }).join("");
-      }
-
-      function extendRecurringSchedules() {
-        if (!Array.isArray(state.recurringSchedules) || !state.recurringSchedules.length) return;
-        const endDate = new Date();
-        endDate.setDate(1);
-        endDate.setMonth(endDate.getMonth() + RECURRING_MONTHS_AHEAD);
-        endDate.setDate(0);
-        const endKey = localDate(endDate);
-        const knownIds = new Set(state.schedules.map(function (schedule) { return schedule.id; }));
-        let changed = false;
-        state.recurringSchedules.forEach(function (rule) {
-          if (!rule.startDate || !Number.isInteger(rule.weekday) || rule.weekday < 0 || rule.weekday > 6) return;
-          const parts = rule.startDate.split("-").map(Number);
-          const cursor = new Date(parts[0], parts[1] - 1, parts[2]);
-          const offset = (rule.weekday - cursor.getDay() + 7) % 7;
-          cursor.setDate(cursor.getDate() + offset);
-          while (localDate(cursor) <= endKey) {
-            const date = localDate(cursor);
-            const id = rule.id + "@" + date;
-            if (!knownIds.has(id)) {
-              state.schedules.push({ id: id, recurringRuleId: rule.id, userId: rule.userId, service: rule.service, date: date, time: rule.time });
-              knownIds.add(id);
-              changed = true;
-            }
-            cursor.setDate(cursor.getDate() + 7);
-          }
-        });
-        if (changed) saveState();
-      }
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (error) {
-          console.error("Tidak dapat menyimpan data SICETAQ.", error);
-          toast("Data gagal disimpan. Periksa ruang penyimpanan browser.");
-          throw error;
-        }
       }
 
       function escapeHtml(value) {
@@ -518,7 +521,13 @@
           const formData = new FormData(event.currentTarget);
           const data = Object.fromEntries(formData.entries());
           if (event.currentTarget.querySelector('[name="roles"]')) data.roles = formData.getAll("roles");
-          onSubmit(data);
+          const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+          submitButton.disabled = true;
+          Promise.resolve().then(function () { return onSubmit(data); }).catch(function (error) {
+            toast(error.message || "Perubahan gagal disimpan.");
+          }).finally(function () {
+            if (submitButton.isConnected) submitButton.disabled = false;
+          });
         });
         const firstInput = root.querySelector("input, select");
         if (firstInput) firstInput.focus();
@@ -530,8 +539,6 @@
 
       function setSession(user) {
         currentUser = user;
-        if (user) sessionStorage.setItem(SESSION_KEY, user.id);
-        else sessionStorage.removeItem(SESSION_KEY);
         document.getElementById("login-screen").classList.toggle("hidden", Boolean(user));
         document.getElementById("app").classList.toggle("hidden", !user);
         if (user) {
@@ -542,23 +549,22 @@
         }
       }
 
-      function restoreSession() {
-        const id = sessionStorage.getItem(SESSION_KEY);
-        const user = state.users.find(function (item) { return item.id === id; });
-        if (user && user.role !== "admin") setSession(user);
-        else if (user) sessionStorage.removeItem(SESSION_KEY);
-      }
-
       function updateLoginMode() {
         const isUser = document.getElementById("login-role").value === "user";
-        const isFirstAdminSetup = !isUser && localStorage.getItem(ADMIN_PIN_STORAGE_KEY) === null;
+        const isFirstAdminSetup = !isUser && !adminConfigured;
         const usernameField = document.getElementById("login-username-field");
         const usernameInput = document.getElementById("login-username");
         const secretInput = document.getElementById("login-password");
         const pinConfirmField = document.getElementById("login-pin-confirm-field");
         const pinConfirmInput = document.getElementById("login-pin-confirm");
+        const setupTokenField = document.getElementById("login-setup-token-field");
+        const setupTokenInput = document.getElementById("login-setup-token");
         usernameField.classList.toggle("hidden", !isUser);
         usernameInput.required = isUser;
+        const needsSetupToken = isFirstAdminSetup;
+        setupTokenField.classList.toggle("hidden", !needsSetupToken);
+        setupTokenInput.required = needsSetupToken;
+        setupTokenInput.disabled = !needsSetupToken;
         pinConfirmField.classList.toggle("hidden", !isFirstAdminSetup);
         pinConfirmInput.required = isFirstAdminSetup;
         pinConfirmInput.disabled = !isFirstAdminSetup;
@@ -588,7 +594,15 @@
             renderPage();
           });
         });
-        document.getElementById("logout-button").onclick = function () { setSession(null); };
+        document.getElementById("logout-button").onclick = async function () {
+          try {
+            await apiRequest("/api/auth/logout", { method: "POST" });
+            setSession(null);
+          } catch (error) {
+            console.error("Gagal mengakhiri sesi SICETAQ.", error);
+            toast(error.message);
+          }
+        };
       }
 
       function pageHeading(title, subtitle, action) {
@@ -620,7 +634,6 @@
         if (activePage === "users" && currentUser.role === "admin") container.innerHTML = renderUsers();
         if (activePage === "report" && currentUser.role === "admin") container.innerHTML = renderReport();
         bindPageActions();
-        lastScheduleStatusSnapshot = scheduleStatusSnapshot();
       }
 
       function renderAdminDashboard() {
@@ -851,7 +864,7 @@
       }
 
       function showAddUser() {
-        openModal("Tambah pengguna", "Satu akun dapat memegang peran imam, muadzin, atau keduanya.", '<div class="field"><label>Nama lengkap</label><input name="name" required maxlength="80" placeholder="Contoh: Ahmad Raihan"></div><div class="field"><label>Nama pengguna</label><input name="username" required maxlength="32" placeholder="Contoh: raihan" autocomplete="off"></div><div class="field"><span>Peran pengguna</span><label class="repeat-option"><input name="roles" type="checkbox" value="imam"> Imam</label><label class="repeat-option"><input name="roles" type="checkbox" value="muadzin"> Muadzin</label></div><div class="notice">Pilih satu atau kedua peran. Satu akun dan satu login digunakan untuk semua tugas. Kata sandi awal: <strong>attaqwajateng</strong>; pengguna wajib menggantinya saat pertama masuk.</div>', function (data) {
+        openModal("Tambah pengguna", "Satu akun dapat memegang peran imam, muadzin, atau keduanya.", '<div class="field"><label>Nama lengkap</label><input name="name" required maxlength="80" placeholder="Contoh: Ahmad Raihan"></div><div class="field"><label>Nama pengguna</label><input name="username" required maxlength="32" placeholder="Contoh: raihan" autocomplete="off"></div><div class="field"><span>Peran pengguna</span><label class="repeat-option"><input name="roles" type="checkbox" value="imam"> Imam</label><label class="repeat-option"><input name="roles" type="checkbox" value="muadzin"> Muadzin</label></div><div class="notice">Pilih satu atau kedua peran. Satu akun dan satu login digunakan untuk semua tugas. Kata sandi awal: <strong>attaqwajateng</strong>; pengguna wajib menggantinya saat pertama masuk.</div>', async function (data) {
           const username = data.username.trim().toLowerCase();
           if (!/^[a-z0-9._-]+$/.test(username)) return toast("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, dan tanda hubung.");
           if (state.users.some(function (user) { return user.username.toLowerCase() === username; })) return toast("Nama pengguna sudah dipakai. Pilih nama pengguna lain.");
@@ -859,8 +872,7 @@
             return ["imam", "muadzin"].indexOf(role) !== -1 && list.indexOf(role) === index;
           }) : [];
           if (!roles.length) return toast("Pilih minimal satu peran untuk pengguna.");
-          state.users.push({ id: makeId(), name: data.name.trim(), username: username, password: INITIAL_PASSWORD, role: roles[0], roles: roles, mustChangePassword: true });
-          saveState();
+          await postData({ action: "create-user", name: data.name.trim(), username: username, roles: roles });
           closeModal();
           renderPage();
           toast("Akun " + data.name.trim() + " berhasil dibuat.");
@@ -876,13 +888,10 @@
         const roleOptions = availableRoles.map(function (role) {
           return '<label class="repeat-option"><input name="roles" type="checkbox" value="' + role + '"> Tambahkan peran ' + roleName(role) + "</label>";
         }).join("");
-        openModal("Tambah peran", "Akun " + user.name + " tetap memakai username dan kata sandi yang sama.", roleOptions, function (data) {
+        openModal("Tambah peran", "Akun " + user.name + " tetap memakai username dan kata sandi yang sama.", roleOptions, async function (data) {
           const selectedRoles = Array.isArray(data.roles) ? data.roles.filter(function (role) { return availableRoles.indexOf(role) !== -1; }) : [];
           if (!selectedRoles.length) return toast("Pilih peran yang ingin ditambahkan.");
-          const roles = currentRoles.concat(selectedRoles);
-          user.roles = roles;
-          user.role = roles[0];
-          saveState();
+          await postData({ action: "add-role", userId: id, role: selectedRoles[0] });
           closeModal();
           renderPage();
           toast("Peran " + selectedRoles.map(function (role) { return roleName(role); }).join(" dan ") + " ditambahkan ke akun " + user.name + ".");
@@ -895,21 +904,20 @@
         const userOptions = users.map(function (user) { return '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.name) + " — " + escapeHtml(roleName(user)) + "</option>"; }).join("");
         const taskOptions = TASK_SERVICES.map(function (service) { return "<option>" + escapeHtml(service) + "</option>"; }).join("");
         const today = localDate();
-        openModal("Buat jadwal", "Buat satu slot untuk imam atau muadzin pada waktu salat tertentu.", '<div class="field"><label>Petugas</label><select name="userId" required>' + userOptions + '</select></div><div class="field"><label>Waktu salat / tugas</label><select name="service" required>' + taskOptions + '<option value="custom">Tugas lainnya</option></select></div><div class="field hidden" id="custom-service-field"><label>Nama tugas</label><input name="customService" maxlength="60" placeholder="Masukkan nama tugas"></div><div class="field"><label>Tanggal pertama</label><input name="date" type="date" min="' + today + '" required value="' + today + '"></div><div class="field"><label>Waktu salat</label><input name="time" type="time" required value="05:00"></div><label class="repeat-option"><input name="repeatWeekly" type="checkbox" checked> Ulangi setiap minggu pada hari yang sama</label><div class="notice">Setiap jadwal hanya untuk satu tugas salat dan satu petugas. Slot yang tidak dijadwalkan tidak dihitung; jadwal berulang dibuat otomatis mengikuti kalender.</div>', function (data) {
+        openModal("Buat jadwal", "Buat satu slot untuk imam atau muadzin pada waktu salat tertentu.", '<div class="field"><label>Petugas</label><select name="userId" required>' + userOptions + '</select></div><div class="field"><label>Waktu salat / tugas</label><select name="service" required>' + taskOptions + '<option value="custom">Tugas lainnya</option></select></div><div class="field hidden" id="custom-service-field"><label>Nama tugas</label><input name="customService" maxlength="60" placeholder="Masukkan nama tugas"></div><div class="field"><label>Tanggal pertama</label><input name="date" type="date" min="' + today + '" required value="' + today + '"></div><div class="field"><label>Waktu salat</label><input name="time" type="time" required value="05:00"></div><label class="repeat-option"><input name="repeatWeekly" type="checkbox" checked> Ulangi setiap minggu pada hari yang sama</label><div class="notice">Setiap jadwal hanya untuk satu tugas salat dan satu petugas. Slot yang tidak dijadwalkan tidak dihitung; jadwal berulang dibuat otomatis mengikuti kalender.</div>', async function (data) {
           const service = data.service === "custom" ? data.customService.trim() : data.service;
           if (!service) return toast("Isi nama tugas terlebih dahulu.");
           const assignedUser = state.users.find(function (user) { return user.id === data.userId; });
           const requiredRole = serviceRole(service);
           if (!assignedUser || (requiredRole && !userHasRole(assignedUser, requiredRole))) return toast("Pilih petugas dengan peran yang sesuai dengan tugas.");
-          if (data.repeatWeekly) {
-            const dateParts = data.date.split("-").map(Number);
-            const weekday = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]).getDay();
-            state.recurringSchedules.push({ id: makeId(), userId: data.userId, service: service, time: data.time, startDate: data.date, weekday: weekday });
-            extendRecurringSchedules();
-          } else {
-            state.schedules.push({ id: makeId(), userId: data.userId, service: service, date: data.date, time: data.time });
-          }
-          saveState();
+          await postData({
+            action: "create-schedule",
+            userId: data.userId,
+            service: service,
+            date: data.date,
+            time: data.time,
+            repeatWeekly: Boolean(data.repeatWeekly)
+          });
           closeModal();
           renderPage();
           toast(data.repeatWeekly ? "Pola mingguan disimpan dan dijadwalkan untuk bulan-bulan berikutnya." : "Jadwal berhasil dibuat.");
@@ -930,15 +938,15 @@
       }
 
       function showPasswordChange(required) {
-        openModal("Ganti kata sandi", required ? "Demi keamanan, ganti kata sandi awal sebelum melanjutkan." : "Masukkan kata sandi baru untuk akun Anda.", '<div class="field"><label>Kata sandi saat ini</label><input name="currentPassword" type="password" required autocomplete="current-password"></div><div class="field"><label>Kata sandi baru</label><input name="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter"></div><div class="field"><label>Ulangi kata sandi baru</label><input name="confirmPassword" type="password" required minlength="8" autocomplete="new-password"></div>' + (required ? '<div class="notice">Gunakan sedikitnya 8 karakter dan jangan bagikan kata sandi Anda.</div>' : ""), function (data) {
-          if (data.currentPassword !== currentUser.password) return toast("Kata sandi saat ini tidak sesuai.");
+        openModal("Ganti kata sandi", required ? "Demi keamanan, ganti kata sandi awal sebelum melanjutkan." : "Masukkan kata sandi baru untuk akun Anda.", '<div class="field"><label>Kata sandi saat ini</label><input name="currentPassword" type="password" required autocomplete="current-password"></div><div class="field"><label>Kata sandi baru</label><input name="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter"></div><div class="field"><label>Ulangi kata sandi baru</label><input name="confirmPassword" type="password" required minlength="8" autocomplete="new-password"></div>' + (required ? '<div class="notice">Gunakan sedikitnya 8 karakter dan jangan bagikan kata sandi Anda.</div>' : ""), async function (data) {
           if (data.newPassword.length < 8) return toast("Kata sandi baru minimal 8 karakter.");
           if (data.newPassword !== data.confirmPassword) return toast("Konfirmasi kata sandi belum cocok.");
-          currentUser.password = data.newPassword;
-          currentUser.mustChangePassword = false;
-          const index = state.users.findIndex(function (user) { return user.id === currentUser.id; });
-          state.users[index] = currentUser;
-          saveState();
+          const result = await postData({
+            action: "change-password",
+            currentPassword: data.currentPassword,
+            newPassword: data.newPassword
+          });
+          currentUser = result.user;
           closeModal();
           updateShell();
           renderPage();
@@ -948,74 +956,59 @@
         if (required) cancel.classList.add("hidden");
       }
 
-      function markAttendance(scheduleId, status, isBackup) {
+      async function markAttendance(scheduleId, status, isBackup) {
         const schedule = state.schedules.find(function (item) { return item.id === scheduleId; });
         if (!schedule || !["hadir", "tidak_hadir"].includes(status)) return toast("Jadwal atau status presensi tidak valid.");
         if (schedule.date !== localDate()) return toast("Presensi hanya tersedia pada tanggal jadwal.");
-        const existing = attendanceFor(scheduleId);
-        if (isBackup) {
-          if (status !== "hadir" || !canBackupSchedule(schedule, currentUser)) return toast("Akun Anda tidak dapat mengisi slot ini sebagai backup.");
-          if (existing) {
-            existing.status = "hadir";
-            existing.userId = currentUser.id;
-            existing.isBackup = true;
-            existing.updatedAt = new Date().toISOString();
-          } else {
-            state.attendance.push({ scheduleId: scheduleId, status: "hadir", userId: currentUser.id, isBackup: true, updatedAt: new Date().toISOString() });
-          }
-        } else {
-          if (schedule.userId !== currentUser.id) return toast("Jadwal ini bukan milik akun Anda.");
-          if (existing) return toast("Presensi untuk jadwal ini sudah diisi.");
-          state.attendance.push({ scheduleId: scheduleId, status: status, userId: currentUser.id, isBackup: false, updatedAt: new Date().toISOString() });
+        try {
+          await postData({ action: "mark-attendance", scheduleId: scheduleId, status: status, isBackup: Boolean(isBackup) });
+          renderPage();
+          toast(isBackup ? "Presensi backup dicatat atas nama Anda." : (status === "hadir" ? "Kehadiran berhasil dicatat." : "Ketidakhadiran berhasil dicatat."));
+        } catch (error) {
+          console.error("Gagal menyimpan presensi SICETAQ.", error);
+          toast(error.message);
         }
-        saveState();
-        renderPage();
-        toast(isBackup ? "Presensi backup dicatat atas nama Anda." : (status === "hadir" ? "Kehadiran berhasil dicatat." : "Ketidakhadiran berhasil dicatat."));
       }
 
-      function deleteUser(id) {
+      async function deleteUser(id) {
         const user = state.users.find(function (item) { return item.id === id; });
         if (!user || !window.confirm("Hapus akun " + user.name + " beserta jadwal dan presensinya?")) return;
-        const scheduleIds = state.schedules.filter(function (item) { return item.userId === id; }).map(function (item) { return item.id; });
-        state.users = state.users.filter(function (item) { return item.id !== id; });
-        state.recurringSchedules = state.recurringSchedules.filter(function (item) { return item.userId !== id; });
-        state.schedules = state.schedules.filter(function (item) { return item.userId !== id; });
-        state.attendance = state.attendance.filter(function (item) { return scheduleIds.indexOf(item.scheduleId) === -1; });
-        saveState();
-        renderPage();
-        toast("Akun pengguna dan data terkait telah dihapus.");
+        try {
+          await postData({ action: "delete-user", userId: id });
+          renderPage();
+          toast("Akun pengguna dan data terkait telah dihapus.");
+        } catch (error) {
+          toast(error.message);
+        }
       }
 
-      function resetUserPassword(id) {
+      async function resetUserPassword(id) {
         const user = state.users.find(function (item) { return item.id === id && item.role !== "admin"; });
         if (!user || !window.confirm("Reset kata sandi " + user.name + " ke attaqwajateng? Pengguna wajib menggantinya saat masuk lagi.")) return;
-        user.password = INITIAL_PASSWORD;
-        user.mustChangePassword = true;
-        saveState();
-        renderPage();
-        toast("Kata sandi " + user.name + " direset ke kata sandi awal.");
+        try {
+          await postData({ action: "reset-password", userId: id });
+          renderPage();
+          toast("Kata sandi " + user.name + " direset ke kata sandi awal.");
+        } catch (error) {
+          toast(error.message);
+        }
       }
 
-      function deleteSchedule(id) {
+      async function deleteSchedule(id) {
         const schedule = state.schedules.find(function (item) { return item.id === id; });
         if (!schedule) return;
         if (schedule.recurringRuleId) {
           if (!window.confirm("Hentikan pola mingguan ini dan hapus jadwal yang belum terlaksana? Riwayat jadwal yang sudah lewat tetap disimpan.")) return;
-          const ruleId = schedule.recurringRuleId;
-          const removedIds = state.schedules.filter(function (item) {
-            return item.recurringRuleId === ruleId && item.date >= localDate() && !(item.date === localDate() && attendanceFor(item.id));
-          }).map(function (item) { return item.id; });
-          state.recurringSchedules = state.recurringSchedules.filter(function (item) { return item.id !== ruleId; });
-          state.schedules = state.schedules.filter(function (item) { return removedIds.indexOf(item.id) === -1; });
-          state.attendance = state.attendance.filter(function (item) { return removedIds.indexOf(item.scheduleId) === -1; });
         } else {
           if (!window.confirm("Hapus jadwal ini beserta catatan presensinya?")) return;
-          state.schedules = state.schedules.filter(function (item) { return item.id !== id; });
-          state.attendance = state.attendance.filter(function (item) { return item.scheduleId !== id; });
         }
-        saveState();
-        renderPage();
-        toast(schedule.recurringRuleId ? "Pola mingguan dihentikan; riwayat yang sudah lewat tetap tersimpan." : "Jadwal berhasil dihapus.");
+        try {
+          await postData({ action: "delete-schedule", scheduleId: id });
+          renderPage();
+          toast(schedule.recurringRuleId ? "Pola mingguan dihentikan; riwayat yang sudah lewat tetap tersimpan." : "Jadwal berhasil dihapus.");
+        } catch (error) {
+          toast(error.message);
+        }
       }
 
       function exportCsv() {
@@ -1075,66 +1068,78 @@
         toast("Rekap Excel berhasil diunduh.");
       }
 
-      function makeId() {
-        if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
-        return "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2);
-      }
-
       document.getElementById("login-role").addEventListener("change", updateLoginMode);
       updateLoginMode();
 
-      document.getElementById("login-form").addEventListener("submit", function (event) {
+      document.getElementById("login-form").addEventListener("submit", async function (event) {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);
         const password = String(formData.get("password"));
-        let user;
-        if (formData.get("loginRole") === "admin") {
-          const configuredPin = localStorage.getItem(ADMIN_PIN_STORAGE_KEY);
-          if (configuredPin === null) {
+        const role = String(formData.get("loginRole"));
+        const submitButton = document.getElementById("login-submit");
+        submitButton.disabled = true;
+        try {
+          if (role === "admin" && !adminConfigured) {
             if (!/^\d{6}$/.test(password)) return toast("PIN admin harus terdiri dari 6 angka.");
             if (password !== String(formData.get("pinConfirm"))) return toast("Konfirmasi PIN belum cocok.");
-            try {
-              localStorage.setItem(ADMIN_PIN_STORAGE_KEY, password);
-            } catch (error) {
-              console.error("Tidak dapat menyimpan PIN admin.", error);
-              return toast("PIN gagal disimpan. Periksa penyimpanan browser.");
-            }
+            await apiRequest("/api/auth/setup", {
+              method: "POST",
+              body: {
+                pin: password,
+                pinConfirm: String(formData.get("pinConfirm")),
+                setupToken: String(formData.get("setupToken") || "")
+              }
+            });
+            adminConfigured = true;
             document.getElementById("login-password").value = "";
             document.getElementById("login-pin-confirm").value = "";
+            document.getElementById("login-setup-token").value = "";
             updateLoginMode();
             toast("PIN admin berhasil dibuat. Silakan masuk menggunakan PIN tersebut.");
             return;
           }
-          if (!/^\d{6}$/.test(password) || password !== configuredPin) return toast("PIN admin salah.");
-          user = state.users.find(function (item) { return item.role === "admin"; });
-        } else {
-          const username = String(formData.get("username")).trim().toLowerCase();
-          user = state.users.find(function (item) { return item.role !== "admin" && item.username.toLowerCase() === username && item.password === password; });
+          const result = await apiRequest("/api/auth/login", {
+            method: "POST",
+            body: {
+              role: role,
+              username: String(formData.get("username") || "").trim().toLowerCase(),
+              password: password
+            }
+          });
+          currentUser = result.user;
+          if (currentUser.role === "admin") {
+            await apiRequest("/api/data", { method: "POST", body: { action: "extend-recurring" } });
+          }
+          if (currentUser.mustChangePassword) state = emptyDataState();
+          else await refreshState();
+          setSession(currentUser);
+        } catch (error) {
+          console.error("Gagal memproses login SICETAQ.", error);
+          toast(error.message);
+        } finally {
+          submitButton.disabled = !backendReady;
         }
-        if (!user) return toast("Nama pengguna atau kata sandi salah.");
-        setSession(user);
       });
 
-      window.addEventListener("storage", function (event) {
-        if (event.key !== STORAGE_KEY) return;
-        state = loadState();
-        if (currentUser) {
-          currentUser = state.users.find(function (user) { return user.id === currentUser.id; }) || null;
-          if (!currentUser) return setSession(null);
+      window.setInterval(async function () {
+        if (!currentUser || document.visibilityState === "hidden" || document.getElementById("modal-form")) return;
+        try {
+          await refreshState();
           updateShell();
           renderPage();
-          if (currentUser.mustChangePassword && !document.getElementById("modal-form")) showPasswordChange(true);
+          if (currentUser.mustChangePassword) showPasswordChange(true);
+        } catch (error) {
+          if (error.status === 401) {
+            currentUser = null;
+            setSession(null);
+            toast("Sesi berakhir. Silakan masuk kembali.");
+          } else {
+            toast(error.message);
+          }
         }
-      });
+      }, 60000);
 
-      window.setInterval(function () {
-        if (!currentUser || document.getElementById("modal-form")) return;
-        const snapshot = scheduleStatusSnapshot();
-        if (snapshot === lastScheduleStatusSnapshot) return;
-        renderPage();
-      }, 30000);
-
-      restoreSession();
+      initialize();
     }());
   </script>
 </body>

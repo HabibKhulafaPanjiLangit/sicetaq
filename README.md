@@ -1,28 +1,61 @@
 # SICETAQ — Sistem Cerdas Taqwa
 
-## Menjalankan
+SICETAQ mengelola akun imam dan muadzin, jadwal per waktu salat, presensi, rekap bulanan, serta ekspor CSV/PDF. Aplikasi menggunakan halaman statis, Vercel Functions sebagai API, dan Neon Postgres sebagai database bersama.
 
-Buka `index.html` di browser. Aplikasi tidak memerlukan instalasi atau server.
+## Persiapan Neon
 
-Logo SICETAQ dengan latar transparan tersimpan di `assets/sicetaq-logo.png` dan digunakan pada halaman login serta header aplikasi.
+1. Buat proyek Neon dan database Postgres.
+2. Buka **SQL Editor** Neon, jalankan seluruh isi `db/schema.sql` satu kali.
+3. Buat role database terpisah bernama `sicetaq_app` dengan password acak yang kuat. Jalankan `db/grants.sql` sebagai pemilik database, lalu gunakan pooled connection string untuk role `sicetaq_app`.
+4. Simpan connection string hanya sebagai environment variable `DATABASE_URL` pada Vercel atau file lokal yang tidak di-commit. Role aplikasi hanya memiliki izin baca/tulis tabel; jangan gunakan connection string pemilik database untuk API produksi.
 
-## PIN admin dan akun pengguna
+## Menjalankan lokal
 
-- PIN admin terdiri dari 6 angka dan dibuat sekali beserta konfirmasinya. Perubahan ini menaikkan `ADMIN_PIN_CONFIG_VERSION` ke versi 2, jadi admin perlu membuat PIN 6 angka baru satu kali saat membuka aplikasi setelah pembaruan; data akun, jadwal, dan presensi tetap tersimpan. Jika PIN lupa, hubungi developer untuk menaikkan versi konfigurasi di `index.html`. Tidak ada fitur buat ulang atau pemulihan PIN untuk admin.
-- Kata sandi awal akun pengguna: `attaqwajateng`
+Perlu Node.js 20 atau lebih baru dan Vercel CLI.
 
-Admin dapat membuat satu akun pengguna dengan peran imam, muadzin, atau keduanya. Peran kedua juga bisa ditambahkan pada akun yang sudah ada melalui **Tambah peran** tanpa membuat akun baru. Akun dengan dua peran tetap memakai satu username dan kata sandi, dan dapat dipilih untuk tugas imam maupun muadzin. Pengguna wajib mengganti kata sandi awal saat pertama masuk. Jika pengguna lupa kata sandi, admin dapat menekan **Reset sandi** di dashboard pengguna; kata sandi dikembalikan ke `attaqwajateng` dan harus diganti saat login berikutnya.
+1. Jalankan `npm install`.
+2. Buat `.env.local` di root proyek dengan:
 
-Jadwal dibuat per slot tugas: satu petugas untuk satu peran dan satu waktu salat, misalnya **Imam Isya** atau **Muadzin Maghrib**. Buat pola terpisah untuk setiap tugas/hari yang diperlukan. Jika petugas tidak dijadwalkan pada waktu salat tertentu, slot itu tidak dibuat dan hitungannya tetap 0—sistem tidak menganggapnya Alfa.
+   ```text
+   DATABASE_URL=postgresql://...
+   SICETAQ_SETUP_TOKEN=<rahasia-acak-minimal-32-karakter>
+   ```
 
-Saat membuat jadwal, admin dapat memilih **Ulangi setiap minggu pada hari yang sama**. Tanggal pertama menentukan hari kalender (Senin–Minggu); sistem membuat jadwal pada tanggal-tanggal nyata berikutnya dan memperpanjangnya otomatis saat aplikasi dibuka. Pola dapat dihentikan dari jadwal dengan menghapus pola berulang; riwayat yang sudah lewat tetap ada. Admin dan pengguna dapat memilih bulan untuk melihat jadwal.
+3. Jalankan `npm run dev`, lalu buka alamat lokal yang ditampilkan Vercel CLI.
 
-Pengguna yang dijadwalkan dapat mengisi **Hadir** atau **Tidak hadir** pada tanggal tugas. Jika tanggal jadwal berakhir tanpa presensi, slot berubah menjadi **Alfa**; jadwal yang masih berlangsung atau belum tiba berstatus **Menunggu**. Slot backup untuk tanggal tersebut dapat diisi oleh pengguna dengan peran yang sama. Kehadiran backup dicatat atas nama petugas pengganti, bukan petugas utama yang digantikan.
+Jangan masukkan nilai asli ke GitHub, kode frontend, atau pesan/chat. `DATABASE_URL` hanya dibaca oleh API server-side. Buat token aktivasi yang acak, misalnya dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
 
-Rekap bulanan menampilkan jumlah hadir per pengguna untuk masing-masing waktu salat (Imam/Muadzin Subuh, Dzuhur, Ashar, Maghrib, Isya), termasuk tugas backup, serta jadwal utama, tidak hadir, Alfa, dan menunggu. Tombol **Excel** mengunduh CSV yang dapat dibuka di Excel; tombol **PDF** membuka dialog cetak browser, lalu pilih **Simpan sebagai PDF**.
+## Deploy ke Vercel
 
-## Catatan penyimpanan
+1. Import repository SICETAQ dari GitHub ke Vercel.
+2. Pilih preset **Other** tanpa build command; aplikasi memakai `index.html` di root dan Vercel Functions di folder `api`.
+3. Pada **Project Settings → Environment Variables**, tambahkan `DATABASE_URL` dan `SICETAQ_SETUP_TOKEN` untuk environment yang digunakan.
+4. Deploy. Setelah deploy selesai, buka URL produksi. Pada kunjungan pertama, masukkan token aktivasi, lalu buat dan konfirmasi PIN admin 6 angka.
+5. Setelah PIN admin berhasil dibuat, hapus `SICETAQ_SETUP_TOKEN` dari environment Vercel dan deploy ulang. Untuk reset PIN oleh developer, naikkan `ADMIN_PIN_CONFIG_VERSION` di `lib/server.js`, buat token aktivasi baru di Vercel, deploy, lalu admin melakukan setup PIN kembali.
 
-Versi ini menyimpan akun, jadwal, dan presensi di penyimpanan lokal browser (`localStorage`). Data hanya tersedia pada browser dan perangkat yang sama; ini prototipe, bukan layanan multi-perangkat atau autentikasi produksi.
+Jalankan `db/schema.sql` di Neon sebelum membuka aplikasi. Jika tidak, API akan menampilkan pesan bahwa database belum siap. Setelah membuat perubahan environment variable di Vercel, lakukan redeploy agar Function memakai nilainya.
 
-PIN serta kata sandi di aplikasi browser lokal tidak memberikan perlindungan kuat terhadap orang yang memiliki akses ke berkas, browser, atau penyimpanan lokal. Ini prototipe; jangan gunakan untuk data operasional atau kata sandi nyata. Perlindungan sesungguhnya memerlukan server, autentikasi dan otorisasi sisi server, serta basis data bersama yang diamankan.
+## Akun dan keamanan
+
+- Admin membuat akun pengguna dengan peran imam, muadzin, atau keduanya. Satu akun dapat memegang dua peran.
+- Kata sandi awal akun pengguna tetap `attaqwajateng` sesuai perilaku yang diminta; pengguna wajib menggantinya saat masuk pertama kali. Karena kata sandi awal ini sama dan diketahui, jangan gunakan untuk data operasional penting sebelum menggantinya dengan mekanisme kata sandi sementara yang unik.
+- Kata sandi pengguna dan PIN admin di-hash di server dengan scrypt. API membatasi percobaan login; sesi disimpan server-side dan browser hanya menerima cookie `HttpOnly`, `SameSite=Strict`, serta `Secure` pada produksi.
+- Endpoint API memeriksa autentikasi dan peran di server. Koneksi database tidak pernah dikirim ke browser.
+- PIN admin tidak memiliki pemulihan mandiri. Jika lupa, developer menaikkan versi konfigurasi seperti dijelaskan di atas.
+- Gunakan password Neon dengan hak minimum yang diperlukan, aktifkan environment variable hanya pada environment Vercel yang sesuai, dan buat backup berkala dari Neon.
+
+## Data dari versi lokal
+
+Data versi lama yang tersimpan di `localStorage` browser tidak otomatis dipindahkan ke Neon. Jangan menghapus data situs lama sebelum memastikan tidak ada jadwal atau presensi yang perlu disimpan. Versi ini tidak lagi memakai `localStorage` untuk autentikasi atau data aplikasi.
+
+## Fitur jadwal dan presensi
+
+- Jadwal dibuat per satu slot tugas, misalnya **Imam Isya** atau **Muadzin Maghrib**. Pola mingguan mengikuti hari kalender dan dijadwalkan hingga 24 bulan ke depan.
+- Pengguna terjadwal dapat mengisi **Hadir** atau **Tidak hadir** pada tanggal tugas. Jadwal yang lewat tanpa presensi menjadi **Alfa**.
+- Pengguna dengan peran yang cocok dapat mengisi slot backup hari itu setelah petugas utama menyatakan tidak hadir atau belum mengisi; kehadiran backup tercatat atas nama pengganti.
+- Rekap bulanan membedakan Imam/Muadzin untuk masing-masing waktu salat, termasuk hadir, tidak hadir, Alfa, backup, dan menunggu.
+- **Excel** mengunduh CSV yang dapat dibuka di Excel. **PDF** membuka dialog cetak browser; pilih **Simpan sebagai PDF**.
+
+## Branding
+
+Logo SICETAQ transparan tersimpan di `assets/sicetaq-logo.png`. Kredit developer ditampilkan pada halaman login dan footer aplikasi.
