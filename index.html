@@ -172,6 +172,7 @@
     .quran-ayah-heading { display: flex; justify-content: flex-start; margin-bottom: 12px; }
     .quran-ayah-number { min-width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--burgundy); background: var(--rose); border-radius: 50%; box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(112,32,57,.1); font-size: 10px; font-weight: 800; }
     .quran-arabic { margin: 0; color: #321d24; direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Times New Roman", serif; font-size: clamp(24px, 3vw, 32px); line-height: 2.25; word-spacing: 3px; }
+    .quran-arabic-plain { display: none; }
     .tajweed-legend { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; }
     .tajweed-legend span { padding: 5px 8px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
     .quran-translation, .quran-tafsir { margin: 12px 0 0; color: #59464c; font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
@@ -254,6 +255,9 @@
       .quran-toolbar .field { min-width: min(100%, 150px); }
       .quran-ayah { padding: 13px; }
       .quran-arabic { font-size: 25px; line-height: 2.15; }
+      .quran-arabic-tajweed { display: none; }
+      .quran-arabic-plain { display: inline; }
+      .tajweed-legend { display: none; }
       .quran-page-controls { width: 100%; justify-content: space-between; }
       .filters { width: 100%; }
       .filters input, .filters select { flex: 1; min-width: 110px; }
@@ -1089,7 +1093,7 @@
         const adminFilter = currentUser.role === "admin"
           ? '<select id="quran-progress-user-filter" class="control" style="width:auto;min-width:145px"><option value="all" ' + (quranProgressUserFilter === "all" ? "selected" : "") + '>Semua pengguna</option>' + progressUserOptions + "</select>"
           : "";
-        return pageHeading("Al-Qur'an & Murojaah", "Pembaca Al-Qur'an lengkap dengan tajwid berwarna, makna, tafsir, dan catatan murojaah.") +
+        return pageHeading("Al-Qur'an & Murojaah", "Pembaca Al-Qur'an dengan teks Arab, makna, tafsir, dan catatan murojaah.") +
           '<section class="panel quran-panel"><div class="quran-mode-tabs">' + modeButtons + "</div>" +
           '<div class="quran-toolbar"><div class="field"><label for="quran-surah">Pilih surah</label><select id="quran-surah" class="control" ' + (quranCatalog ? "" : "disabled") + ">" + surahOptions + "</select></div>" +
           '<div class="quran-page-controls"><button type="button" class="button secondary small" data-quran-page="previous" ' + (quranPageNumber <= 1 ? "disabled" : "") + '>← Sebelumnya</button><span>Halaman ' + quranPageNumber + " / " + pageCount + '</span><button type="button" class="button secondary small" data-quran-page="next" ' + (quranPageNumber >= pageCount ? "disabled" : "") + '>Berikutnya →</button></div></div>' +
@@ -1149,10 +1153,10 @@
               '<p class="quran-source-label">Tafsir Al-Mukhtasar · ' + escapeHtml(source.tafsir.publisher) + " · " + escapeHtml(source.tafsir.provider) + "</p>"
             : "";
           return '<article class="quran-ayah"><div class="quran-ayah-heading"><span class="quran-ayah-number">' + ayah.number + "</span></div>" +
-            '<p class="quran-arabic" lang="ar" dir="rtl">' + renderTajweedArabic(ayah) + "</p>" + translation + tafsir + "</article>";
+            '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + translation + tafsir + "</article>";
         }).join("");
         const modeDescription = quranMode === "murojaah"
-          ? "Murojaah: teks Arab dengan warna tajwid. Warna membantu belajar dan bukan pengganti talaqqi."
+          ? "Murojaah: warna tajwid di layar lebar; di HP teks utuh tanpa pemisahan warna agar huruf tetap tersambung."
           : quranMode === "makna"
             ? "Makna: teks Arab dan terjemahan Kementerian Agama Republik Indonesia."
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
