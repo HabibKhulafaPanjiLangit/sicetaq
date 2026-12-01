@@ -173,6 +173,7 @@
     .quran-ayah-number { min-width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--burgundy); background: var(--rose); border-radius: 50%; box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(112,32,57,.1); font-size: 10px; font-weight: 800; }
     .quran-arabic { margin: 0; color: #321d24; direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Amiri", "Times New Roman", serif; font-size: clamp(24px, 3vw, 32px); line-height: 2.25; word-spacing: 3px; }
     .quran-arabic-plain { display: none; }
+    .quran-ayah-tajweed { display: none; }
     .tajweed-legend { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; }
     .tajweed-legend span { padding: 5px 8px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
     .quran-translation, .quran-tafsir { margin: 12px 0 0; color: #59464c; font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
@@ -258,6 +259,9 @@
       .quran-arabic-tajweed { display: none; }
       .quran-arabic-plain { display: inline; }
       .tajweed-legend { display: none; }
+      .quran-ayah-tajweed { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; }
+      .quran-ayah-tajweed .quran-tajweed-rule { padding: 3px 6px; border: 1px solid #efe2e3; border-radius: 20px; background: #fff; font-size: 9px; }
+      .quran-tajweed-caption { color: #8a787d; font-size: 9px; }
       .quran-page-controls { width: 100%; justify-content: space-between; }
       .filters { width: 100%; }
       .filters input, .filters select { flex: 1; min-width: 110px; }
@@ -347,8 +351,8 @@
   </div>
   <div id="modal-root"></div>
   <div id="toast-root"></div>
-
   <script src="assets/adhan.umd.min.js"></script>
+  <script src="assets/quran/navigation.js"></script>
   <script>
     (function () {
       "use strict";
@@ -1083,6 +1087,8 @@
           : '<option value="">Memuat daftar surah...</option>';
         const selectedSurah = quranCatalog && quranCatalog.surahs[quranSurahNumber - 1];
         const pageCount = selectedSurah ? Math.max(1, Math.ceil(selectedSurah.ayahCount / QURAN_PAGE_SIZE)) : 1;
+        const canGoPrevious = quranCatalog && (quranSurahNumber > 1 || quranPageNumber > 1);
+        const canGoNext = quranCatalog && (quranSurahNumber < quranCatalog.surahs.length || quranPageNumber < pageCount);
         const modes = [["murojaah", "Murojaah"], ["makna", "Makna"], ["kultum", "Kultum"]];
         const modeButtons = modes.map(function (mode) {
           return '<button type="button" class="button secondary ' + (quranMode === mode[0] ? "active" : "") + '" data-quran-mode="' + mode[0] + '" aria-pressed="' + (quranMode === mode[0]) + '">' + mode[1] + "</button>";
@@ -1096,7 +1102,7 @@
         return pageHeading("Al-Qur'an & Murojaah", "Pembaca Al-Qur'an dengan teks Arab, makna, tafsir, dan catatan murojaah.") +
           '<section class="panel quran-panel"><div class="quran-mode-tabs">' + modeButtons + "</div>" +
           '<div class="quran-toolbar"><div class="field"><label for="quran-surah">Pilih surah</label><select id="quran-surah" class="control" ' + (quranCatalog ? "" : "disabled") + ">" + surahOptions + "</select></div>" +
-          '<div class="quran-page-controls"><button type="button" class="button secondary small" data-quran-page="previous" ' + (quranPageNumber <= 1 ? "disabled" : "") + '>← Sebelumnya</button><span>Halaman ' + quranPageNumber + " / " + pageCount + '</span><button type="button" class="button secondary small" data-quran-page="next" ' + (quranPageNumber >= pageCount ? "disabled" : "") + '>Berikutnya →</button></div></div>' +
+          '<div class="quran-page-controls"><button type="button" class="button secondary small" data-quran-page="previous" ' + (canGoPrevious ? "" : "disabled") + '>← Sebelumnya</button><span>Halaman ' + quranPageNumber + " / " + pageCount + '</span><button type="button" class="button secondary small" data-quran-page="next" ' + (canGoNext ? "" : "disabled") + '>Berikutnya →</button></div></div>' +
           '<div id="quran-reader-content"><div class="empty-state">Memuat teks Al-Quran...</div></div></section>' +
           '<div class="quran-progress-grid"><section class="panel"><div class="panel-header"><div><h2>Catat murojaah</h2><p>Catatan terbaru untuk rentang ayat pilihan Anda.</p></div></div>' +
           '<form id="quran-progress-form" class="quran-progress-form"><div class="field full-width"><label for="quran-progress-surah">Surah</label><select class="control" name="surahNumber" id="quran-progress-surah" required ' + (quranCatalog ? "" : "disabled") + ">" + surahOptions + "</select></div>" +
@@ -1137,12 +1143,27 @@
         const firstAyahIndex = (quranPageNumber - 1) * QURAN_PAGE_SIZE;
         const verses = surahData.ayahs.slice(firstAyahIndex, firstAyahIndex + QURAN_PAGE_SIZE);
         const source = quranCatalog.sources;
+        const rulesById = {};
+        (quranCatalog.tajweedRules || []).forEach(function (rule) { rulesById[rule.id] = rule; });
         const legend = quranMode === "murojaah"
           ? '<div class="tajweed-legend">' + quranCatalog.tajweedRules.map(function (rule) {
             return '<span style="color:' + escapeHtml(rule.colorHex) + '" title="' + escapeHtml(rule.description || rule.title) + '">' + escapeHtml(rule.title) + "</span>";
           }).join("") + "</div>"
           : "";
         const rows = verses.map(function (ayah) {
+          const seenRules = new Set();
+          const mobileTajweedRules = quranMode === "murojaah"
+            ? (ayah.tajweed || []).map(function (annotation) {
+              const rule = rulesById[annotation.rule];
+              if (!rule || seenRules.has(rule.id)) return "";
+              seenRules.add(rule.id);
+              const color = /^#[0-9a-f]{6}$/i.test(rule.colorHex) ? rule.colorHex : "#842b45";
+              return '<span class="quran-tajweed-rule" style="color:' + color + '" title="' + escapeHtml(rule.description || rule.title) + '">' + escapeHtml(rule.title) + "</span>";
+            }).filter(Boolean).join("")
+            : "";
+          const mobileTajweed = mobileTajweedRules
+            ? '<div class="quran-ayah-tajweed"><span class="quran-tajweed-caption">Hukum tajwid:</span>' + mobileTajweedRules + "</div>"
+            : "";
           const translation = quranMode === "makna" || quranMode === "kultum"
             ? '<p class="quran-translation" lang="id">' + escapeHtml(ayah.meaning) + "</p>" +
               (ayah.meaningFootnotes ? '<p class="quran-source-label">Catatan terjemahan: ' + escapeHtml(ayah.meaningFootnotes) + "</p>" : "")
@@ -1153,10 +1174,10 @@
               '<p class="quran-source-label">Tafsir Al-Mukhtasar · ' + escapeHtml(source.tafsir.publisher) + " · " + escapeHtml(source.tafsir.provider) + "</p>"
             : "";
           return '<article class="quran-ayah"><div class="quran-ayah-heading"><span class="quran-ayah-number">' + ayah.number + "</span></div>" +
-            '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + translation + tafsir + "</article>";
+            '<p class="quran-arabic" lang="ar" dir="rtl"><span class="quran-arabic-tajweed">' + renderTajweedArabic(ayah) + '</span><span class="quran-arabic-plain">' + escapeHtml(ayah.textArabic) + "</span></p>" + mobileTajweed + translation + tafsir + "</article>";
         }).join("");
         const modeDescription = quranMode === "murojaah"
-          ? "Murojaah: warna tajwid di layar lebar; di HP teks utuh tanpa pemisahan warna agar huruf tetap tersambung."
+          ? "Murojaah: tajwid berwarna di layar lebar; di HP teks utuh dengan daftar hukum tajwid per ayat."
           : quranMode === "makna"
             ? "Makna: teks Arab dan terjemahan Kementerian Agama Republik Indonesia."
             : "Kultum: teks Arab, terjemahan Kemenag, dan Tafsir Al-Mukhtasar. Tafsir ini sumber terpilih, bukan rangkuman seluruh pendapat ulama.";
@@ -1325,7 +1346,16 @@
         });
         document.querySelectorAll("[data-quran-page]").forEach(function (button) {
           button.addEventListener("click", function () {
-            quranPageNumber += button.dataset.quranPage === "next" ? 1 : -1;
+            if (!quranCatalog) return;
+            const destination = window.sicetaqGetQuranPageDestination(
+              quranCatalog.surahs,
+              quranSurahNumber,
+              quranPageNumber,
+              button.dataset.quranPage,
+              QURAN_PAGE_SIZE
+            );
+            quranSurahNumber = destination.surahNumber;
+            quranPageNumber = destination.pageNumber;
             renderPage();
           });
         });
