@@ -72,7 +72,7 @@
     .side-user-info { min-width: 0; flex: 1; }
     .side-user-info strong { display: block; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
     .side-user-info span { display: block; margin-top: 3px; color: rgba(255,255,255,.54); font-size: 10px; }
-    .logout { border: 0; background: none; color: rgba(255,255,255,.6); font-size: 17px; }
+    .logout-button { margin-left: 4px; white-space: nowrap; }
     .main { min-width: 0; }
     .app-footer { width: min(1200px, 100%); margin: 0 auto; padding: 14px clamp(20px, 4vw, 48px) 20px; color: #98a39f; border-top: 1px solid var(--line); font-size: 10px; line-height: 1.6; text-align: center; }
     .topbar { height: 70px; padding: 0 clamp(20px, 4vw, 48px); display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px rgba(91,31,51,.05); }
@@ -286,7 +286,6 @@
         <div class="side-user">
           <div id="side-avatar" class="avatar"></div>
           <div class="side-user-info"><strong id="side-name"></strong><span id="side-role"></span></div>
-          <button id="logout-button" class="logout" title="Keluar" aria-label="Keluar">↪</button>
         </div>
       </div>
     </aside>
@@ -294,7 +293,7 @@
       <header class="topbar">
         <div class="breadcrumb">SICETAQ &nbsp;›&nbsp; <strong id="breadcrumb-current">Ringkasan</strong></div>
         <div class="mobile-brand"><img class="brand-mark" src="assets/sicetaq-logo.png" alt=""> SICETAQ</div>
-        <div class="top-right"><span id="top-date" class="date-today"></span></div>
+        <div class="top-right"><span id="top-date" class="date-today"></span><button id="logout-button" class="button secondary small logout-button" type="button" title="Keluar dari akun ini">Keluar ↪</button></div>
       </header>
       <div id="page-content" class="content"></div>
       <footer class="app-footer">Digital craftsmanship by Habib Khulafa.<br>© 2026. All rights reserved.</footer>
@@ -758,13 +757,26 @@
             renderPage();
           });
         });
-        document.getElementById("logout-button").onclick = async function () {
+        const logoutButton = document.getElementById("logout-button");
+        logoutButton.onclick = async function () {
+          if (logoutButton.disabled) return;
+          logoutButton.disabled = true;
           try {
             await apiRequest("/api/auth/logout", { method: "POST" });
+            state = emptyDataState();
+            prayerLocation = null;
+            prayerLocationLoading = false;
+            prayerLocationError = "";
+            prayerLocationRequestStarted = false;
+            document.getElementById("login-password").value = "";
+            document.getElementById("login-username").value = "";
+            closeModal();
             setSession(null);
           } catch (error) {
             console.error("Gagal mengakhiri sesi SICETAQ.", error);
             toast(error.message);
+          } finally {
+            logoutButton.disabled = false;
           }
         };
       }
