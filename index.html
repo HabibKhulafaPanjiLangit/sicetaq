@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#701c35">
+  <title>SICETAQ — Sistem Cerdas Taqwa</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #321d24;
+      --muted: #8a787d;
+      --burgundy: #842b45;
+      --burgundy-dark: #431322;
+      --rose: #f7eaed;
+      --cream: #fbf7f6;
+      --line: #efe2e3;
+      --white: #fff;
+      --gold: #c8a56a;
+      --red: #c85c54;
+      --shadow: 0 18px 38px rgba(93, 28, 51, .12), 0 4px 12px rgba(93, 28, 51, .07);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--cream); color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+    .login-screen { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 480px); background: var(--white); }
+    .login-art { padding: clamp(32px, 7vw, 100px); display: flex; flex-direction: column; justify-content: space-between; color: #fff; background: radial-gradient(ellipse at 86% 15%, rgba(216, 185, 125, .32), transparent 31%), linear-gradient(145deg, #39101f, #701c35 62%, #9d3a55); overflow: hidden; position: relative; }
+    .login-art:after { content: ""; position: absolute; width: 470px; height: 470px; right: -135px; bottom: -240px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; box-shadow: 0 0 0 42px rgba(255,255,255,.035), 0 0 0 84px rgba(255,255,255,.025); }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 42px; height: 42px; flex: 0 0 42px; display: block; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(35,8,19,.18)); }
+    .brand-name { font-size: 16px; font-weight: 800; letter-spacing: .11em; }
+    .brand-sub { margin-top: 3px; font-size: 10px; letter-spacing: .12em; opacity: .7; }
+    .hero-copy { max-width: 550px; position: relative; z-index: 1; }
+    .eyebrow { color: #ecd7ad; font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    .hero-copy h1 { margin: 18px 0; font-family: Georgia, serif; font-size: clamp(38px, 5.3vw, 68px); font-weight: 400; line-height: 1.08; letter-spacing: -.035em; }
+    .hero-copy p { max-width: 420px; color: rgba(255,255,255,.73); font-size: 15px; line-height: 1.8; }
+    .login-caption { color: rgba(255,255,255,.6); font-size: 12px; position: relative; z-index: 1; }
+    .login-copyright { margin-top: 20px; color: #98a39f; font-size: 10px; line-height: 1.6; text-align: center; }
+    .login-panel { width: calc(100% - 48px); justify-self: center; padding: 38px clamp(28px, 6vw, 60px); align-self: center; background: linear-gradient(145deg, #fff, #fcf8f6); border: 1px solid #f0e2df; border-radius: 20px; box-shadow: 0 22px 48px rgba(91,31,51,.13), 0 5px 15px rgba(91,31,51,.07); }
+    .login-panel .brand { color: var(--burgundy-dark); margin-bottom: 56px; }
+    .login-panel .brand-mark { filter: drop-shadow(0 3px 4px rgba(91,31,51,.12)); }
+    .login-panel h2 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.04em; }
+    .login-panel > p { margin: 0 0 30px; color: var(--muted); line-height: 1.6; }
+    .field { display: grid; gap: 8px; margin-bottom: 17px; }
+    .field label { color: #76545d; font-size: 12px; font-weight: 700; }
+    .field input, .field select, .control { width: 100%; padding: 12px 13px; color: var(--ink); background: #fff; border: 1px solid #eadbdd; border-radius: 11px; outline: 0; box-shadow: 0 4px 10px rgba(91,31,51,.06); }
+    .field input:focus, .field select:focus, .control:focus { border-color: #bd7185; box-shadow: 0 0 0 3px rgba(132,43,69,.12), 0 6px 14px rgba(91,31,51,.09); }
+    .login-submit { width: 100%; margin-top: 9px; }
+    .app-shell { min-height: 100vh; display: grid; grid-template-columns: 248px 1fr; }
+    .sidebar { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; padding: 23px 15px 16px; background: linear-gradient(165deg, #3b1021, #701c35 58%, #8a2c48); color: #fff; box-shadow: 8px 0 28px rgba(61,14,32,.19); }
+    .sidebar .brand { padding: 0 10px 29px; }
+    .sidebar .brand-mark { width: 38px; height: 38px; flex-basis: 38px; }
+    .sidebar .brand-name { font-size: 14px; }
+    .sidebar .brand-sub { font-size: 9px; }
+    .nav-label { margin: 10px 12px 8px; color: rgba(255,255,255,.42); font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 5px; }
+    .nav-item { width: 100%; padding: 11px 12px; display: flex; align-items: center; gap: 12px; text-align: left; color: rgba(255,255,255,.69); background: transparent; border: 0; border-radius: 9px; font-size: 12px; font-weight: 650; transition: .18s ease; }
+    .nav-item:hover, .nav-item.active { position: relative; color: #fff; background: rgba(255,255,255,.15); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 5px 13px rgba(35,8,19,.18); }
+    .nav-item.active:before { content: ""; position: absolute; top: 20%; bottom: 20%; left: 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--gold); box-shadow: 0 0 10px rgba(200,165,106,.55); }
+    .nav-icon { width: 18px; font-size: 16px; text-align: center; }
+    .side-bottom { margin-top: auto; }
+    .side-note { padding: 14px; margin: 0 3px 15px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; color: rgba(255,255,255,.68); font-size: 10px; line-height: 1.65; }
+    .side-note strong { display: block; margin-bottom: 3px; color: #ead7ac; font-size: 11px; }
+    .side-user { display: flex; align-items: center; gap: 10px; padding: 14px 7px 0; border-top: 1px solid rgba(255,255,255,.12); }
+    .avatar { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; color: var(--burgundy); background: #f6e8eb; border-radius: 50%; box-shadow: 0 4px 10px rgba(61,14,32,.15), inset 0 1px 0 #fff; font-size: 12px; font-weight: 800; }
+    .side-user-info { min-width: 0; flex: 1; }
+    .side-user-info strong { display: block; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+    .side-user-info span { display: block; margin-top: 3px; color: rgba(255,255,255,.54); font-size: 10px; }
+    .logout { border: 0; background: none; color: rgba(255,255,255,.6); font-size: 17px; }
+    .main { min-width: 0; }
+    .app-footer { width: min(1200px, 100%); margin: 0 auto; padding: 14px clamp(20px, 4vw, 48px) 20px; color: #98a39f; border-top: 1px solid var(--line); font-size: 10px; line-height: 1.6; text-align: center; }
+    .topbar { height: 70px; padding: 0 clamp(20px, 4vw, 48px); display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 4px 16px rgba(91,31,51,.05); }
+    .breadcrumb { color: #9aa5a1; font-size: 11px; }
+    .breadcrumb strong { color: var(--ink); font-size: 12px; }
+    .top-right { display: flex; align-items: center; gap: 14px; }
+    .date-today { color: #72807c; font-size: 11px; }
+    .mobile-brand { display: none; }
+    .content { width: min(1200px, 100%); margin: 0 auto; padding: 32px clamp(20px, 4vw, 48px) 55px; }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 25px; }
+    .page-heading h1 { margin: 0; font-size: 25px; letter-spacing: -.045em; }
+    .page-heading p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 14px; color: #fff; background: linear-gradient(180deg, #a64761, #702039); border: 1px solid #702039; border-radius: 10px; font-size: 11px; font-weight: 750; box-shadow: 0 5px 12px rgba(112,32,57,.22), inset 0 1px 0 rgba(255,255,255,.2); transition: .18s ease; }
+    .button:hover { background: linear-gradient(180deg, #8e304c, #4e1529); border-color: var(--burgundy-dark); transform: translateY(-1px); box-shadow: 0 8px 17px rgba(112,32,57,.27); }
+    .button.secondary { color: #70404b; background: linear-gradient(180deg, #fff, #fcf5f4); border-color: #eadbdd; box-shadow: 0 4px 10px rgba(91,31,51,.07); }
+    .button.secondary:hover { color: var(--burgundy); border-color: #d5a5af; background: #fcf5f4; }
+    .button.danger { color: var(--red); background: #fff; border-color: #f1d8d5; }
+    .button.small { padding: 7px 10px; font-size: 10px; }
+    .button:disabled { cursor: not-allowed; opacity: .55; transform: none; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 15px; margin-bottom: 20px; }
+    .stat-card, .panel { background: linear-gradient(145deg, #fff, #fdf9f8); border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--shadow); }
+    .stat-card { padding: 17px 18px; border-top: 2px solid rgba(200,165,106,.65); }
+    .stat-top { display: flex; align-items: center; justify-content: space-between; color: #77847f; font-size: 11px; }
+    .stat-icon { width: 30px; height: 30px; display: grid; place-items: center; color: var(--burgundy); background: var(--rose); border-radius: 10px; box-shadow: inset 0 1px 1px #fff, 0 3px 8px rgba(112,32,57,.12); font-size: 14px; }
+    .stat-value { margin-top: 13px; font-size: 26px; font-weight: 750; letter-spacing: -.05em; }
+    .stat-foot { margin-top: 5px; color: #9aa5a1; font-size: 10px; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, .9fr); gap: 16px; }
+    .panel { padding: 20px; }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+    .panel-header h2 { margin: 0; font-size: 14px; letter-spacing: -.02em; }
+    .panel-header p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+    .text-link { padding: 0; color: var(--burgundy); background: none; border: 0; font-size: 10px; font-weight: 750; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    th { padding: 10px 10px; color: #98a39f; border-bottom: 1px solid var(--line); font-size: 9px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    td { padding: 12px 10px; color: #52635f; border-bottom: 1px solid #f0f2ef; font-size: 10px; }
+    tr:last-child td { border-bottom: 0; }
+    td strong { color: var(--ink); font-size: 11px; }
+    .person-cell { display: flex; align-items: center; gap: 9px; }
+    .mini-avatar { width: 28px; height: 28px; display: grid; place-items: center; color: var(--burgundy); background: #f7eaed; border: 1px solid #f0e2e3; border-radius: 9px; box-shadow: 0 3px 8px rgba(91,31,51,.1), inset 0 1px 0 #fff; font-size: 10px; font-weight: 800; }
+    .pill { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 20px; color: #64736e; background: #f0f3f0; box-shadow: inset 0 1px 1px rgba(255,255,255,.9), 0 2px 5px rgba(34,77,125,.06); font-size: 9px; font-weight: 700; }
+    .pill.green { color: #32735b; background: #e7f3eb; }
+    .pill.red { color: #b2544e; background: #fbecea; }
+    .pill.gold { color: #9c7435; background: #f8f1e4; }
+    .empty-state { padding: 28px 12px; text-align: center; color: #94a09b; font-size: 11px; line-height: 1.8; }
+    .empty-state strong { display: block; margin-bottom: 4px; color: #63716c; font-size: 12px; }
+    .attendance-overview { display: grid; gap: 12px; }
+    .attendance-line { display: flex; align-items: center; justify-content: space-between; font-size: 10px; }
+    .attendance-line span { color: #77847f; }
+    .attendance-line strong { color: var(--ink); font-size: 11px; }
+    .progress { height: 6px; margin-top: 7px; overflow: hidden; background: #edf1ed; border-radius: 8px; }
+    .progress span { height: 100%; display: block; background: linear-gradient(90deg, #d6b779, #a64761, #702039); border-radius: 8px; box-shadow: 0 2px 7px rgba(112,32,57,.22); }
+    .callout { padding: 14px; margin-top: 17px; color: #765c61; background: linear-gradient(145deg, #fcf6f2, #f7ebea); border: 1px solid #f0e2df; border-radius: 11px; box-shadow: 0 5px 12px rgba(91,31,51,.06); font-size: 10px; line-height: 1.7; }
+    .callout strong { display: block; margin-bottom: 4px; color: var(--burgundy); font-size: 11px; }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .filters input, .filters select { min-width: 145px; padding: 9px 10px; color: #76545d; background: #fff; border: 1px solid #eadbdd; border-radius: 9px; outline: 0; box-shadow: 0 4px 10px rgba(91,31,51,.06); font-size: 10px; }
+    .table-panel { padding: 0; overflow: hidden; }
+    .table-toolbar { padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(90deg, #fcf6f2, #fff); border-bottom: 1px solid #efe2df; }
+    .table-toolbar h2 { margin: 0; font-size: 12px; }
+    .table-panel .table-wrap { padding: 0 9px; }
+    .table-panel th:first-child, .table-panel td:first-child { padding-left: 10px; }
+    .schedule-list { display: grid; gap: 10px; }
+    .schedule-card { padding: 14px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg, #fff, #fcf7f5); box-shadow: 0 6px 16px rgba(91,31,51,.07); }
+    .schedule-date { width: 44px; height: 47px; flex: 0 0 44px; display: grid; align-content: center; justify-items: center; background: linear-gradient(145deg, #fbf2ee, #f2e3e3); border-radius: 10px; color: var(--burgundy); box-shadow: inset 0 1px 0 #fff, 0 4px 9px rgba(112,32,57,.12); }
+    .schedule-date strong { font-size: 17px; line-height: 1.1; }
+    .schedule-date span { margin-top: 3px; font-size: 8px; text-transform: uppercase; }
+    .schedule-info { min-width: 0; flex: 1; }
+    .schedule-info strong { display: block; margin-bottom: 4px; font-size: 11px; }
+    .schedule-info span { color: #82908a; font-size: 9px; }
+    .backup-note { display: block; margin-top: 5px; color: #82908a; font-size: 9px; }
+    .schedule-actions { display: flex; gap: 5px; }
+    .user-banner { padding: 20px 22px; margin-bottom: 17px; color: #fff; background: radial-gradient(ellipse at 90% 15%, rgba(232,211,170,.24), transparent 35%), linear-gradient(110deg, #421321, #77223d 65%, #a3425d); border-radius: 15px; box-shadow: 0 14px 28px rgba(82,20,41,.24), inset 0 1px 0 rgba(255,255,255,.22); }
+    .user-banner span { color: rgba(255,255,255,.68); font-size: 10px; }
+    .user-banner h2 { margin: 6px 0; font-size: 20px; letter-spacing: -.03em; }
+    .user-banner p { margin: 0; color: rgba(255,255,255,.72); font-size: 11px; }
+    .attendance-actions { display: flex; gap: 6px; }
+    .month-summary { margin-bottom: 17px; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+    .month-tile { padding: 15px 17px; background: linear-gradient(145deg, #fff, #fbf3ef); border: 1px solid #f0e2df; border-radius: 12px; box-shadow: 0 7px 16px rgba(91,31,51,.08); }
+    .month-tile span { color: #84908b; font-size: 10px; }
+    .month-tile strong { display: block; margin-top: 7px; font-size: 20px; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 20; max-width: min(360px, calc(100vw - 32px)); padding: 13px 17px; color: #fff; background: linear-gradient(145deg, #9d3a55, #431322); border-radius: 11px; box-shadow: 0 12px 28px rgba(61,14,32,.28); font-size: 11px; animation: toast-in .2s ease-out; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(43,13,24,.5); }
+    .modal { width: min(460px, 100%); max-height: 92vh; overflow-y: auto; padding: 23px; background: linear-gradient(145deg, #fff, #fcf7f5); border: 1px solid #f0e2df; border-radius: 16px; box-shadow: 0 26px 72px rgba(61,14,32,.28), 0 6px 16px rgba(91,31,51,.12); }
+    .modal-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+    .modal-header h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .modal-header p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+    .modal-close { padding: 0 4px; color: #87938e; background: none; border: 0; font-size: 20px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .notice { margin: 0 0 17px; padding: 11px 13px; color: #765c61; background: linear-gradient(145deg, #fbf3ed, #f7eae8); border: 1px solid #f0e2df; border-radius: 10px; box-shadow: 0 4px 10px rgba(91,31,51,.06); font-size: 10px; line-height: 1.65; }
+    .repeat-option { display: flex; align-items: center; gap: 9px; margin: 2px 0 15px; padding: 12px; color: #70404b; background: linear-gradient(145deg, #fff, #fcf5f2); border: 1px solid #eddddd; border-radius: 10px; box-shadow: 0 4px 10px rgba(91,31,51,.06); font-size: 11px; font-weight: 700; }
+    .repeat-option input { width: 16px; height: 16px; accent-color: var(--burgundy); }
+    .stat-card, .panel, .schedule-card, .month-tile, .login-panel { transition: transform .18s ease, box-shadow .18s ease; }
+    .stat-card:hover, .schedule-card:hover, .month-tile:hover { transform: translateY(-2px); box-shadow: 0 20px 38px rgba(93,28,51,.15), 0 6px 14px rgba(93,28,51,.08); }
+    @media (max-width: 900px) {
+      .app-shell { grid-template-columns: 205px 1fr; }
+      .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 650px) {
+      .login-screen { grid-template-columns: 1fr; }
+      .login-art { min-height: 250px; padding: 25px; }
+      .login-art .hero-copy { margin-top: 34px; }
+      .hero-copy h1 { margin: 9px 0; font-size: 36px; }
+      .hero-copy p, .login-caption { display: none; }
+      .login-panel { width: calc(100% - 32px); padding: 30px 25px 40px; margin: 18px auto 28px; }
+      .login-panel .brand { display: none; }
+      .login-panel h2 { font-size: 23px; }
+      .app-shell { display: block; }
+      .sidebar { position: fixed; z-index: 10; top: auto; right: 0; bottom: 0; left: 0; width: 100%; height: auto; padding: 7px 8px max(7px, env(safe-area-inset-bottom)); display: block; }
+      .sidebar .brand, .sidebar .nav-label, .sidebar .side-bottom { display: none; }
+      .nav-list { grid-template-columns: repeat(4, 1fr); gap: 3px; }
+      .nav-item { min-height: 49px; padding: 5px 2px; display: flex; flex-direction: column; justify-content: center; gap: 3px; border-radius: 8px; font-size: 8px; }
+      .nav-icon { font-size: 15px; }
+      .topbar { height: 58px; padding: 0 18px; }
+      .breadcrumb { display: none; }
+      .mobile-brand { display: flex; align-items: center; gap: 8px; color: var(--burgundy-dark); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+      .mobile-brand .brand-mark { width: 30px; height: 30px; flex-basis: 30px; }
+      .date-today { font-size: 9px; }
+      .top-right { gap: 5px; }
+      .content { padding: 24px 16px 86px; }
+      .app-footer { padding: 12px 16px 86px; }
+      .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 18px; }
+      .page-heading h1 { font-size: 22px; }
+      .page-heading .button { align-self: stretch; }
+      .stat-grid { gap: 9px; }
+      .stat-card { padding: 13px; }
+      .stat-value { font-size: 22px; }
+      .stat-top { font-size: 9px; }
+      .panel { padding: 15px; }
+      .table-toolbar { align-items: flex-start; flex-direction: column; }
+      .filters { width: 100%; }
+      .filters input, .filters select { flex: 1; min-width: 110px; }
+      .month-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .month-tile { padding: 12px 10px; }
+      .month-tile strong { font-size: 17px; }
+    }
+    @media print {
+      body { background: #fff; }
+      .sidebar, .topbar, .page-heading button, .filters, .toast, .modal-backdrop, .text-link { display: none !important; }
+      .app-shell { display: block; }
+      .content { width: 100%; padding: 0; }
+      .panel, .stat-card { box-shadow: none; }
+      .table-panel { overflow: visible; }
+      .table-wrap { overflow: visible; }
+      table { white-space: normal; }
+      th, td { padding: 8px 6px; font-size: 9px; }
+      #app { display: block !important; }
+      #page-report { display: block !important; }
+      #page-report .page-heading { display: flex !important; }
+    }
+  </style>
+</head>
+<body>
+  <section id="login-screen" class="login-screen">
+    <div class="login-art">
+      <div class="brand">
+        <img class="brand-mark" src="assets/sicetaq-logo.png" alt="">
+        <div><div class="brand-name">SICETAQ</div><div class="brand-sub">SISTEM CERDAS TAQWA</div></div>
+      </div>
+      <div class="hero-copy">
+        <div class="eyebrow">Ibadah teratur, pelayanan lebih baik</div>
+        <h1>Mengabdi dengan<br>tertib dan amanah.</h1>
+        <p>Kelola jadwal imam, muadzin, dan kehadiran dalam satu ruang yang sederhana dan terintegrasi.</p>
+      </div>
+      <div class="login-caption">Manajemen jadwal &amp; presensi masjid, lebih mudah.</div>
+    </div>
+    <div class="login-panel">
+      <div class="brand">
+        <img class="brand-mark" src="assets/sicetaq-logo.png" alt="">
+        <div><div class="brand-name">SICETAQ</div><div class="brand-sub">SISTEM CERDAS TAQWA</div></div>
+      </div>
+      <h2>Selamat datang</h2>
+      <p>Masuk untuk melihat jadwal dan mengelola kehadiran.</p>
+      <form id="login-form">
+        <div class="field"><label for="login-role">Jenis akun</label><select id="login-role" name="loginRole"><option value="admin">Administrator · PIN</option><option value="user">Pengguna · kata sandi</option></select></div>
+        <div class="field hidden" id="login-username-field"><label for="login-username">Nama pengguna</label><input id="login-username" name="username" autocomplete="username" placeholder="Masukkan nama pengguna"></div>
+        <div class="field"><label id="login-secret-label" for="login-password">PIN Admin</label><input id="login-password" name="password" type="password" autocomplete="off" inputmode="numeric" maxlength="6" required placeholder="Masukkan PIN admin"></div>
+        <div class="field hidden" id="login-pin-confirm-field"><label for="login-pin-confirm">Ulangi PIN Admin</label><input id="login-pin-confirm" name="pinConfirm" type="password" autocomplete="off" inputmode="numeric" maxlength="6" placeholder="Ulangi PIN admin"></div>
+        <button id="login-submit" class="button login-submit" type="submit">Masuk ke SICETAQ <span>→</span></button>
+      </form>
+      <div class="login-copyright">Digital craftsmanship by Habib Khulafa.<br>© 2026. All rights reserved.</div>
+    </div>
+  </section>
+
+  <div id="app" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-mark" src="assets/sicetaq-logo.png" alt="">
+        <div><div class="brand-name">SICETAQ</div><div class="brand-sub">SISTEM CERDAS TAQWA</div></div>
+      </div>
+      <div class="nav-label">Menu utama</div>
+      <nav id="navigation" class="nav-list"></nav>
+      <div class="side-bottom">
+        <div class="side-note"><strong>Presensi terintegrasi</strong>Perubahan kehadiran pengguna langsung tercatat pada rekap admin di browser ini.</div>
+        <div class="side-user">
+          <div id="side-avatar" class="avatar"></div>
+          <div class="side-user-info"><strong id="side-name"></strong><span id="side-role"></span></div>
+          <button id="logout-button" class="logout" title="Keluar" aria-label="Keluar">↪</button>
+        </div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="breadcrumb">SICETAQ &nbsp;›&nbsp; <strong id="breadcrumb-current">Ringkasan</strong></div>
+        <div class="mobile-brand"><img class="brand-mark" src="assets/sicetaq-logo.png" alt=""> SICETAQ</div>
+        <div class="top-right"><span id="top-date" class="date-today"></span></div>
+      </header>
+      <div id="page-content" class="content"></div>
+      <footer class="app-footer">Digital craftsmanship by Habib Khulafa.<br>© 2026. All rights reserved.</footer>
+    </main>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+
+  <script>
+    (function () {
+      "use strict";
+      const STORAGE_KEY = "sicetaq.data.v1";
+      const SESSION_KEY = "sicetaq.session.v1";
+      const INITIAL_PASSWORD = "attaqwajateng";
+      // Developer-only PIN reset: increment this version if the admin forgets the PIN.
+      const ADMIN_PIN_CONFIG_VERSION = "2";
+      const ADMIN_PIN_STORAGE_KEY = "sicetaq.admin.pin.v" + ADMIN_PIN_CONFIG_VERSION;
+      const RECURRING_MONTHS_AHEAD = 24;
+      const TASK_SERVICES = [
+        "Imam Subuh", "Imam Dzuhur", "Imam Ashar", "Imam Maghrib", "Imam Isya",
+        "Muadzin Subuh", "Muadzin Dzuhur", "Muadzin Ashar", "Muadzin Maghrib", "Muadzin Isya"
+      ];
+      const NAV_ITEMS = [
+        { id: "dashboard", label: "Ringkasan", icon: "⌂", admin: true, user: true },
+        { id: "schedules", label: "Jadwal", icon: "▦", admin: true, user: true },
+        { id: "users", label: "Pengguna", icon: "♙", admin: true, user: false },
+        { id: "report", label: "Rekap bulanan", icon: "▤", admin: true, user: false }
+      ];
+      let state = loadState();
+      let currentUser = null;
+      let activePage = "dashboard";
+      let scheduleMonth = monthKey(new Date());
+      let reportMonth = monthKey(new Date());
+      let searchTerm = "";
+      let lastScheduleStatusSnapshot = "";
+      extendRecurringSchedules();
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.schedules)) {
+              const admin = parsed.users.find(function (user) { return user.role === "admin"; });
+              if (admin && Object.prototype.hasOwnProperty.call(admin, "password")) {
+                delete admin.password;
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+                } catch (error) {
+                  console.error("Tidak dapat menghapus kata sandi admin lama dari penyimpanan.", error);
+                  window.alert("Kata sandi admin lama tidak dapat dibersihkan dari penyimpanan browser. Hapus data situs SICETAQ setelah mencatat jadwal dan presensi.");
+                }
+              }
+              if (!Array.isArray(parsed.attendance)) parsed.attendance = [];
+              if (!Array.isArray(parsed.recurringSchedules)) parsed.recurringSchedules = [];
+              return parsed;
+            }
+          }
+        } catch (error) {
+          console.error("Tidak dapat membaca data SICETAQ.", error);
+          window.alert("Data SICETAQ tidak dapat dibaca. Coba muat ulang halaman.");
+        }
+        return {
+          users: [{ id: "admin-initial", name: "Administrator", username: "admin", role: "admin", mustChangePassword: false }],
+          schedules: [],
+          recurringSchedules: [],
+          attendance: []
+        };
+      }
+
+      function schedulesForMonth(month) {
+        return state.schedules.filter(function (schedule) { return schedule.date.slice(0, 7) === month; }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); });
+      }
+
+      function scheduleMonths() {
+        return state.schedules.map(function (schedule) { return schedule.date.slice(0, 7); }).concat([monthKey(new Date())]).filter(function (month, index, months) { return months.indexOf(month) === index; }).sort().reverse();
+      }
+
+      function monthOptions(selectedMonth) {
+        return scheduleMonths().map(function (month) {
+          return '<option value="' + month + '" ' + (month === selectedMonth ? "selected" : "") + ">" + escapeHtml(formatMonth(month)) + "</option>";
+        }).join("");
+      }
+
+      function extendRecurringSchedules() {
+        if (!Array.isArray(state.recurringSchedules) || !state.recurringSchedules.length) return;
+        const endDate = new Date();
+        endDate.setDate(1);
+        endDate.setMonth(endDate.getMonth() + RECURRING_MONTHS_AHEAD);
+        endDate.setDate(0);
+        const endKey = localDate(endDate);
+        const knownIds = new Set(state.schedules.map(function (schedule) { return schedule.id; }));
+        let changed = false;
+        state.recurringSchedules.forEach(function (rule) {
+          if (!rule.startDate || !Number.isInteger(rule.weekday) || rule.weekday < 0 || rule.weekday > 6) return;
+          const parts = rule.startDate.split("-").map(Number);
+          const cursor = new Date(parts[0], parts[1] - 1, parts[2]);
+          const offset = (rule.weekday - cursor.getDay() + 7) % 7;
+          cursor.setDate(cursor.getDate() + offset);
+          while (localDate(cursor) <= endKey) {
+            const date = localDate(cursor);
+            const id = rule.id + "@" + date;
+            if (!knownIds.has(id)) {
+              state.schedules.push({ id: id, recurringRuleId: rule.id, userId: rule.userId, service: rule.service, date: date, time: rule.time });
+              knownIds.add(id);
+              changed = true;
+            }
+            cursor.setDate(cursor.getDate() + 7);
+          }
+        });
+        if (changed) saveState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+          console.error("Tidak dapat menyimpan data SICETAQ.", error);
+          toast("Data gagal disimpan. Periksa ruang penyimpanan browser.");
+          throw error;
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+
+      function monthKey(date) {
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+      }
+
+      function localDate(date) {
+        const d = date || new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+
+      function formatDate(dateString, options) {
+        if (!dateString) return "—";
+        const parts = dateString.split("-").map(Number);
+        const date = new Date(parts[0], parts[1] - 1, parts[2]);
+        return new Intl.DateTimeFormat("id-ID", options || { day: "numeric", month: "short", year: "numeric" }).format(date);
+      }
+
+      function formatMonth(key) {
+        const parts = key.split("-").map(Number);
+        return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date(parts[0], parts[1] - 1, 1));
+      }
+
+      function initials(name) {
+        return String(name || "?").trim().split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0); }).join("").toUpperCase();
+      }
+
+      function personName(id) {
+        const person = state.users.find(function (user) { return user.id === id; });
+        return person ? person.name : "Pengguna dihapus";
+      }
+
+      function attendanceFor(scheduleId) {
+        return state.attendance.find(function (record) { return record.scheduleId === scheduleId; });
+      }
+
+      function attendanceUserId(record, schedule) {
+        return record && record.userId ? record.userId : schedule.userId;
+      }
+
+      function serviceRole(service) {
+        if (service.indexOf("Imam ") === 0) return "imam";
+        if (service.indexOf("Muadzin ") === 0) return "muadzin";
+        return null;
+      }
+
+      function scheduleStatus(schedule, now) {
+        const record = attendanceFor(schedule.id);
+        if (record) return record.status;
+        const current = now || new Date();
+        const today = localDate(current);
+        if (schedule.date < today) return "alfa";
+        return "pending";
+      }
+
+      function scheduleStatusSnapshot() {
+        return state.schedules.map(function (schedule) { return schedule.id + ":" + scheduleStatus(schedule); }).join("|");
+      }
+
+      function canBackupSchedule(schedule, user) {
+        if (!user || schedule.userId === user.id || schedule.date !== localDate()) return false;
+        if (!userHasRole(user, serviceRole(schedule.service))) return false;
+        const record = attendanceFor(schedule.id);
+        return !record || (record.status === "tidak_hadir" && attendanceUserId(record, schedule) === schedule.userId);
+      }
+
+      function userSchedules(userId) {
+        return state.schedules.filter(function (schedule) { return schedule.userId === userId; }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); });
+      }
+
+      function userRoles(user) {
+        if (!user) return [];
+        if (user.role === "admin") return ["admin"];
+        const validRoles = ["imam", "muadzin"];
+        const roles = Array.isArray(user.roles) ? user.roles.filter(function (role, index, list) {
+          return validRoles.indexOf(role) !== -1 && list.indexOf(role) === index;
+        }) : [];
+        if (!roles.length && validRoles.indexOf(user.role) !== -1) roles.push(user.role);
+        return roles;
+      }
+
+      function userHasRole(user, role) {
+        return userRoles(user).indexOf(role) !== -1;
+      }
+
+      function roleName(roleOrUser) {
+        if (roleOrUser && typeof roleOrUser === "object") {
+          return userRoles(roleOrUser).map(function (role) { return roleName(role); }).join(" · ") || "Pengguna";
+        }
+        return roleOrUser === "admin" ? "Administrator" : (roleOrUser === "imam" ? "Imam" : "Muadzin");
+      }
+
+      function rolePillClass(user) {
+        const roles = userRoles(user);
+        if (roles.length !== 1) return "";
+        return roles[0] === "imam" ? "green" : "gold";
+      }
+
+      function toast(message) {
+        const root = document.getElementById("toast-root");
+        root.innerHTML = '<div class="toast" role="status">' + escapeHtml(message) + "</div>";
+        window.setTimeout(function () { root.innerHTML = ""; }, 3200);
+      }
+
+      function openModal(title, subtitle, content, onSubmit, preventDismiss) {
+        const root = document.getElementById("modal-root");
+        root.innerHTML = '<div class="modal-backdrop" id="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header"><div><h2 id="modal-title">' + escapeHtml(title) + '</h2><p>' + escapeHtml(subtitle) + '</p></div><button class="modal-close" type="button" data-close-modal aria-label="Tutup">×</button></div><form id="modal-form">' + content + '<div class="modal-actions"><button class="button secondary" type="button" data-close-modal>Batal</button><button class="button" type="submit">Simpan</button></div></form></section></div>';
+        root.querySelectorAll("[data-close-modal]").forEach(function (button) { button.addEventListener("click", closeModal); });
+        root.querySelector("#modal-backdrop").addEventListener("click", function (event) { if (!preventDismiss && event.target.id === "modal-backdrop") closeModal(); });
+        root.querySelector("#modal-form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          const data = Object.fromEntries(formData.entries());
+          if (event.currentTarget.querySelector('[name="roles"]')) data.roles = formData.getAll("roles");
+          onSubmit(data);
+        });
+        const firstInput = root.querySelector("input, select");
+        if (firstInput) firstInput.focus();
+      }
+
+      function closeModal() {
+        document.getElementById("modal-root").innerHTML = "";
+      }
+
+      function setSession(user) {
+        currentUser = user;
+        if (user) sessionStorage.setItem(SESSION_KEY, user.id);
+        else sessionStorage.removeItem(SESSION_KEY);
+        document.getElementById("login-screen").classList.toggle("hidden", Boolean(user));
+        document.getElementById("app").classList.toggle("hidden", !user);
+        if (user) {
+          activePage = "dashboard";
+          updateShell();
+          renderPage();
+          if (user.mustChangePassword) showPasswordChange(true);
+        }
+      }
+
+      function restoreSession() {
+        const id = sessionStorage.getItem(SESSION_KEY);
+        const user = state.users.find(function (item) { return item.id === id; });
+        if (user && user.role !== "admin") setSession(user);
+        else if (user) sessionStorage.removeItem(SESSION_KEY);
+      }
+
+      function updateLoginMode() {
+        const isUser = document.getElementById("login-role").value === "user";
+        const isFirstAdminSetup = !isUser && localStorage.getItem(ADMIN_PIN_STORAGE_KEY) === null;
+        const usernameField = document.getElementById("login-username-field");
+        const usernameInput = document.getElementById("login-username");
+        const secretInput = document.getElementById("login-password");
+        const pinConfirmField = document.getElementById("login-pin-confirm-field");
+        const pinConfirmInput = document.getElementById("login-pin-confirm");
+        usernameField.classList.toggle("hidden", !isUser);
+        usernameInput.required = isUser;
+        pinConfirmField.classList.toggle("hidden", !isFirstAdminSetup);
+        pinConfirmInput.required = isFirstAdminSetup;
+        pinConfirmInput.disabled = !isFirstAdminSetup;
+        document.getElementById("login-secret-label").textContent = isUser ? "Kata sandi" : (isFirstAdminSetup ? "Buat PIN Admin" : "PIN Admin");
+        secretInput.type = "password";
+        secretInput.inputMode = isUser ? "text" : "numeric";
+        secretInput.maxLength = isUser ? 128 : 6;
+        secretInput.minLength = isUser ? 0 : 6;
+        secretInput.autocomplete = isUser ? "current-password" : "off";
+        secretInput.placeholder = isUser ? "Masukkan kata sandi" : (isFirstAdminSetup ? "Buat PIN 6 angka" : "Masukkan PIN admin");
+        document.getElementById("login-submit").innerHTML = isFirstAdminSetup ? "Simpan PIN admin <span>→</span>" : "Masuk ke SICETAQ <span>→</span>";
+      }
+
+      function updateShell() {
+        document.getElementById("side-name").textContent = currentUser.name;
+        document.getElementById("side-role").textContent = roleName(currentUser);
+        document.getElementById("side-avatar").textContent = initials(currentUser.name);
+        document.getElementById("top-date").textContent = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+        const nav = NAV_ITEMS.filter(function (item) { return currentUser.role === "admin" ? item.admin : item.user; });
+        document.getElementById("navigation").innerHTML = nav.map(function (item) {
+          return '<button class="nav-item ' + (activePage === item.id ? "active" : "") + '" data-page="' + item.id + '"><span class="nav-icon">' + item.icon + '</span><span>' + item.label + "</span></button>";
+        }).join("");
+        document.getElementById("navigation").querySelectorAll("[data-page]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            activePage = button.dataset.page;
+            updateShell();
+            renderPage();
+          });
+        });
+        document.getElementById("logout-button").onclick = function () { setSession(null); };
+      }
+
+      function pageHeading(title, subtitle, action) {
+        return '<div class="page-heading"><div><h1>' + title + '</h1><p>' + subtitle + '</p></div>' + (action || "") + "</div>";
+      }
+
+      function statCard(label, value, icon, foot) {
+        return '<article class="stat-card"><div class="stat-top"><span>' + label + '</span><span class="stat-icon">' + icon + '</span></div><div class="stat-value">' + value + '</div><div class="stat-foot">' + foot + "</div></article>";
+      }
+
+      function emptyState(title, text) {
+        return '<div class="empty-state"><strong>' + title + "</strong>" + text + "</div>";
+      }
+
+      function statusPill(status) {
+        if (status === "hadir") return '<span class="pill green">Hadir</span>';
+        if (status === "tidak_hadir") return '<span class="pill red">Tidak hadir</span>';
+        if (status === "alfa") return '<span class="pill red">Alfa</span>';
+        return '<span class="pill gold">Menunggu</span>';
+      }
+
+      function renderPage() {
+        if (!currentUser) return;
+        const titles = { dashboard: "Ringkasan", schedules: "Jadwal", users: "Pengguna", report: "Rekap bulanan" };
+        document.getElementById("breadcrumb-current").textContent = titles[activePage] || "Ringkasan";
+        const container = document.getElementById("page-content");
+        if (activePage === "dashboard") container.innerHTML = currentUser.role === "admin" ? renderAdminDashboard() : renderUserDashboard();
+        if (activePage === "schedules") container.innerHTML = currentUser.role === "admin" ? renderAdminSchedules() : renderUserSchedules();
+        if (activePage === "users" && currentUser.role === "admin") container.innerHTML = renderUsers();
+        if (activePage === "report" && currentUser.role === "admin") container.innerHTML = renderReport();
+        bindPageActions();
+        lastScheduleStatusSnapshot = scheduleStatusSnapshot();
+      }
+
+      function renderAdminDashboard() {
+        const monthSchedules = state.schedules.filter(function (item) { return item.date.slice(0, 7) === monthKey(new Date()); });
+        const monthStatuses = monthSchedules.map(function (item) { return scheduleStatus(item); });
+        const present = monthStatuses.filter(function (status) { return status === "hadir"; }).length;
+        const absent = monthStatuses.filter(function (status) { return status === "tidak_hadir"; }).length;
+        const alpha = monthStatuses.filter(function (status) { return status === "alfa"; }).length;
+        const pending = monthStatuses.filter(function (status) { return status === "pending"; }).length;
+        const users = state.users.filter(function (item) { return item.role !== "admin"; });
+        const upcoming = state.schedules.filter(function (item) { return item.date >= localDate(); }).slice().sort(function (a, b) { return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); }).slice(0, 6);
+        const recent = state.attendance.slice().sort(function (a, b) { return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); }).slice(0, 5);
+        const attendanceRows = recent.map(function (record) {
+          const schedule = state.schedules.find(function (item) { return item.id === record.scheduleId; });
+          if (!schedule) return "";
+          const actualUserId = attendanceUserId(record, schedule);
+          return "<tr><td><div class=\"person-cell\"><span class=\"mini-avatar\">" + escapeHtml(initials(personName(actualUserId))) + "</span><strong>" + escapeHtml(personName(actualUserId)) + "</strong></div></td><td>" + escapeHtml(schedule.service) + (actualUserId !== schedule.userId ? ' <span class="pill">Backup</span>' : "") + "</td><td>" + escapeHtml(formatDate(schedule.date)) + "</td><td>" + statusPill(record.status) + "</td></tr>";
+        }).join("");
+        const scheduleRows = upcoming.map(function (schedule) {
+          const record = attendanceFor(schedule.id);
+          const actualUserId = record ? attendanceUserId(record, schedule) : null;
+          return "<tr><td><strong>" + escapeHtml(formatDate(schedule.date)) + "</strong><br><span style=\"color:#98a39f\">" + escapeHtml(schedule.time) + "</span></td><td>" + escapeHtml(schedule.service) + "</td><td>" + escapeHtml(personName(schedule.userId)) + (actualUserId && actualUserId !== schedule.userId ? "<br><span style=\"color:#98a39f\">Backup: " + escapeHtml(personName(actualUserId)) + "</span>" : "") + "</td><td>" + statusPill(scheduleStatus(schedule)) + "</td></tr>";
+        }).join("");
+        const completionRate = monthSchedules.length ? Math.round(((monthSchedules.length - pending) / monthSchedules.length) * 100) : 0;
+        return pageHeading("Ringkasan", "Pantau jadwal dan kehadiran bulan " + escapeHtml(formatMonth(monthKey(new Date()))) + ".") +
+          '<div class="stat-grid">' +
+          statCard("Total pengguna", users.length, "♙", "Imam dan muadzin terdaftar") +
+          statCard("Jadwal bulan ini", monthSchedules.length, "▦", "Seluruh tugas terjadwal") +
+          statCard("Hadir", present, "✓", "Tercatat bulan ini") +
+          statCard("Tidak hadir", absent, "×", "Tercatat bulan ini") +
+          statCard("Alfa", alpha, "!", "Jadwal lewat tanpa presensi") +
+          '</div><div class="dashboard-grid"><section class="panel"><div class="panel-header"><div><h2>Jadwal mendatang</h2><p>Jadwal terdekat yang perlu dipantau</p></div><button class="text-link" data-go="schedules">Lihat semua →</button></div>' +
+          (scheduleRows ? '<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Tugas</th><th>Petugas terjadwal / backup</th><th>Status</th></tr></thead><tbody>' + scheduleRows + "</tbody></table></div>" : emptyState("Belum ada jadwal", "Buat akun pengguna, lalu atur jadwal tugasnya.")) +
+          '</section><section class="panel"><div class="panel-header"><div><h2>Kehadiran bulan ini</h2><p>Ringkasan presensi dari jadwal terdata</p></div></div><div class="attendance-overview"><div class="attendance-line"><span>Jadwal sudah berstatus</span><strong>' + completionRate + '%</strong></div><div class="progress"><span style="width:' + completionRate + '%"></span></div><div class="attendance-line"><span>Hadir / tidak hadir / alfa</span><strong>' + present + " / " + absent + " / " + alpha + '</strong></div><div class="attendance-line"><span>Menunggu jadwal</span><strong>' + pending + '</strong></div><div class="attendance-line"><span>Total imam</span><strong>' + users.filter(function (user) { return userHasRole(user, "imam"); }).length + '</strong></div><div class="attendance-line"><span>Total muadzin</span><strong>' + users.filter(function (user) { return userHasRole(user, "muadzin"); }).length + '</strong></div></div><div class="callout"><strong>Rekap siap kapan saja</strong>Presensi backup dicatat atas nama petugas pengganti. Unduh rekap sebagai Excel atau cetak ke PDF.</div></section></div>' +
+          '<section class="panel" style="margin-top:16px"><div class="panel-header"><div><h2>Aktivitas presensi terbaru</h2><p>Absensi terakhir yang dikirim pengguna</p></div><button class="text-link" data-go="report">Buka rekap →</button></div>' +
+          (attendanceRows ? '<div class="table-wrap"><table><thead><tr><th>Pengguna</th><th>Tugas</th><th>Tanggal jadwal</th><th>Kehadiran</th></tr></thead><tbody>' + attendanceRows + "</tbody></table></div>" : emptyState("Belum ada presensi", "Presensi pengguna akan muncul di sini setelah mereka mengisi kehadiran.")) + "</section>";
+      }
+
+      function renderUserDashboard() {
+        const mine = userSchedules(currentUser.id);
+        const upcoming = mine.filter(function (item) { return item.date >= localDate(); }).slice(0, 5);
+        const backupToday = state.schedules.filter(function (item) { return canBackupSchedule(item, currentUser); });
+        const visibleSchedules = upcoming.concat(backupToday.filter(function (item) {
+          return !upcoming.some(function (mineItem) { return mineItem.id === item.id; });
+        }));
+        const thisMonth = schedulesForMonth(monthKey(new Date())).filter(function (item) { return item.userId === currentUser.id; });
+        const allMonth = schedulesForMonth(monthKey(new Date()));
+        const attended = allMonth.filter(function (item) { const record = attendanceFor(item.id); return record && record.status === "hadir" && attendanceUserId(record, item) === currentUser.id; }).length;
+        const absent = thisMonth.filter(function (item) { const record = attendanceFor(item.id); return record && record.status === "tidak_hadir" && attendanceUserId(record, item) === currentUser.id; }).length;
+        const alpha = thisMonth.filter(function (item) { return scheduleStatus(item) === "alfa"; }).length;
+        const pending = thisMonth.filter(function (item) { return scheduleStatus(item) === "pending"; }).length;
+        return pageHeading("Ringkasan", "Jadwal tugas dan catatan kehadiran Anda.") +
+          '<div class="user-banner"><span>Assalamu’alaikum,</span><h2>' + escapeHtml(currentUser.name) + '</h2><p>' + escapeHtml(roleName(currentUser)) + " &nbsp;·&nbsp; Semoga Allah mudahkan amanah hari ini.</p></div>" +
+          '<div class="stat-grid">' +
+          statCard("Jadwal utama", thisMonth.length, "▦", "Termasuk jadwal berulang") + statCard("Hadir", attended, "✓", "Termasuk bertugas sebagai backup") + statCard("Tidak hadir", absent, "×", "Ketidakhadiran tercatat") + statCard("Alfa", alpha, "!", "Jadwal lewat tanpa presensi") + statCard("Menunggu", pending, "◷", "Jadwal belum lewat") +
+          '</div><section class="panel"><div class="panel-header"><div><h2>Jadwal tugas Anda</h2><p>Isi presensi sesuai waktu salat; slot backup tersedia pada jadwal hari ini.</p></div><button class="text-link" data-go="schedules">Lihat semua →</button></div>' +
+          renderUserScheduleCards(visibleSchedules) + "</section>";
+      }
+
+      function renderAdminSchedules() {
+        const monthSchedules = schedulesForMonth(scheduleMonth);
+        const rows = monthSchedules.map(function (schedule) {
+          const record = attendanceFor(schedule.id);
+          const actualUserId = record ? attendanceUserId(record, schedule) : null;
+          const actionLabel = schedule.recurringRuleId ? "Hapus pola" : "Hapus";
+          return '<tr data-status="' + scheduleStatus(schedule) + '"><td><strong>' + escapeHtml(formatDate(schedule.date, { weekday: "long", day: "numeric", month: "short", year: "numeric" })) + '</strong><br><span style="color:#98a39f">' + escapeHtml(schedule.time) + (schedule.recurringRuleId ? " · Berulang" : "") + '</span></td><td>' + escapeHtml(schedule.service) + '</td><td>' + escapeHtml(personName(schedule.userId)) + (actualUserId && actualUserId !== schedule.userId ? '<br><span style="color:#98a39f">Backup: ' + escapeHtml(personName(actualUserId)) + "</span>" : "") + '</td><td>' + statusPill(scheduleStatus(schedule)) + '</td><td><button class="button danger small" data-delete-schedule="' + escapeHtml(schedule.id) + '">' + actionLabel + '</button></td></tr>';
+        }).join("");
+        return pageHeading("Jadwal tugas", "Atur jadwal per tanggal kalender; pola mingguan berulang otomatis di bulan berikutnya.", '<button class="button" data-action="add-schedule">＋ Buat jadwal</button>') +
+          '<section class="panel table-panel"><div class="table-toolbar"><h2>Jadwal ' + escapeHtml(formatMonth(scheduleMonth)) + ' <span class="pill">' + monthSchedules.length + '</span></h2><select class="control" id="schedule-month" style="width:auto;min-width:145px;padding:8px;font-size:10px">' + monthOptions(scheduleMonth) + '</select>' +
+          '<select class="control" id="schedule-filter" style="width:auto;min-width:145px;padding:8px;font-size:10px"><option value="all">Semua status</option><option value="pending">Menunggu</option><option value="hadir">Hadir</option><option value="tidak_hadir">Tidak hadir</option><option value="alfa">Alfa</option></select></div>' +
+          (rows ? '<div class="table-wrap"><table><thead><tr><th>Hari / tanggal</th><th>Waktu salat</th><th>Petugas terjadwal / backup</th><th>Kehadiran</th><th>Aksi</th></tr></thead><tbody id="schedule-table-body">' + rows + "</tbody></table></div>" : emptyState("Belum ada jadwal bulan ini", "Buat satu jadwal mingguan agar tugas di tanggal kalender berikutnya terisi otomatis.")) + "</section>";
+      }
+
+      function renderUserScheduleCards(schedules) {
+        if (!schedules.length) return emptyState("Belum ada jadwal", "Jadwal tugas yang diberikan admin akan tampil di sini.");
+        return '<div class="schedule-list">' + schedules.map(function (schedule) {
+          const record = attendanceFor(schedule.id);
+          const isAssigned = schedule.userId === currentUser.id;
+          const isBackupAvailable = canBackupSchedule(schedule, currentUser);
+          const isToday = schedule.date === localDate();
+          const actualUserId = record ? attendanceUserId(record, schedule) : null;
+          let actions = "";
+          if (isAssigned) {
+            if (record) actions = statusPill(record.status) + (actualUserId !== schedule.userId ? '<small class="backup-note">Dihadiri backup: ' + escapeHtml(personName(actualUserId)) + "</small>" : "");
+            else if (isToday) actions = '<div class="attendance-actions"><button class="button small" data-attendance="' + escapeHtml(schedule.id) + '" data-status="hadir">Hadir</button><button class="button secondary small" data-attendance="' + escapeHtml(schedule.id) + '" data-status="tidak_hadir">Tidak hadir</button></div>';
+            else actions = statusPill(scheduleStatus(schedule));
+          } else if (isBackupAvailable) {
+            actions = '<div class="attendance-actions"><button class="button small" data-backup-attendance="' + escapeHtml(schedule.id) + '">Backup hadir</button></div>';
+          } else {
+            actions = statusPill(scheduleStatus(schedule)) + (actualUserId && actualUserId !== schedule.userId ? '<small class="backup-note">Dihadiri backup: ' + escapeHtml(personName(actualUserId)) + "</small>" : "");
+          }
+          const assignment = isAssigned ? roleName(serviceRole(schedule.service) || currentUser) + (schedule.recurringRuleId ? " · Berulang" : "") : "Backup untuk: " + personName(schedule.userId);
+          return '<article class="schedule-card"><div class="schedule-date"><strong>' + escapeHtml(schedule.date.slice(8, 10)) + '</strong><span>' + escapeHtml(formatDate(schedule.date, { weekday: "short" })) + " · " + escapeHtml(formatDate(schedule.date, { month: "short" })) + '</span></div><div class="schedule-info"><strong>' + escapeHtml(schedule.service) + '</strong><span>' + escapeHtml(schedule.time) + " &nbsp;·&nbsp; " + escapeHtml(assignment) + '</span></div>' + actions + "</article>";
+        }).join("") + "</div>";
+      }
+
+      function renderUserSchedules() {
+        const mine = schedulesForMonth(scheduleMonth).filter(function (schedule) {
+          return schedule.userId === currentUser.id || canBackupSchedule(schedule, currentUser);
+        });
+        return pageHeading("Jadwal saya", "Jadwal mengikuti kalender; petugas seperan dapat mengisi sebagai backup pada slot hari ini.") +
+          '<section class="panel"><div class="panel-header"><div><h2>Jadwal ' + escapeHtml(formatMonth(scheduleMonth)) + '</h2><p>Isi presensi pada tanggal jadwal; jika tanggal berakhir tanpa presensi, statusnya menjadi Alfa.</p></div><select class="control" id="schedule-month" style="width:auto;min-width:145px;padding:8px;font-size:10px">' + monthOptions(scheduleMonth) + '</select></div>' + renderUserScheduleCards(mine) + "</section>";
+      }
+
+      function renderUsers() {
+        const filtered = state.users.filter(function (user) {
+          return user.role !== "admin" && (user.name.toLowerCase().includes(searchTerm.toLowerCase()) || user.username.toLowerCase().includes(searchTerm.toLowerCase()));
+        });
+        const rows = filtered.map(function (user) {
+          const count = schedulesForMonth(monthKey(new Date())).filter(function (schedule) { return schedule.userId === user.id; }).length;
+          const addRoleButton = userRoles(user).length < 2 ? ' <button class="button secondary small" data-add-role="' + escapeHtml(user.id) + '">Tambah peran</button>' : "";
+          return '<tr><td><div class="person-cell"><span class="mini-avatar">' + escapeHtml(initials(user.name)) + '</span><strong>' + escapeHtml(user.name) + '</strong></div></td><td>' + escapeHtml(user.username) + '</td><td><span class="pill ' + rolePillClass(user) + '">' + escapeHtml(roleName(user)) + '</span></td><td>' + count + " jadwal bulan ini</td><td>" + (user.mustChangePassword ? '<span class="pill gold">Ganti kata sandi</span>' : '<span class="pill green">Aktif</span>') + '</td><td><button class="button secondary small" data-reset-password="' + escapeHtml(user.id) + '">Reset sandi</button>' + addRoleButton + ' <button class="button danger small" data-delete-user="' + escapeHtml(user.id) + '">Hapus</button></td></tr>';
+        }).join("");
+        return pageHeading("Pengguna", "Buat dan kelola akun imam serta muadzin.", '<button class="button" data-action="add-user">＋ Tambah pengguna</button>') +
+          '<section class="panel table-panel"><div class="table-toolbar"><h2>Daftar pengguna <span class="pill">' + state.users.filter(function (user) { return user.role !== "admin"; }).length + '</span></h2><input id="user-search" class="control" style="width:210px;padding:8px 10px;font-size:10px" placeholder="Cari nama atau akun" value="' + escapeHtml(searchTerm) + '"></div>' +
+          (rows ? '<div class="table-wrap"><table><thead><tr><th>Nama</th><th>Nama pengguna</th><th>Peran</th><th>Jadwal</th><th>Akun</th><th>Aksi</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : emptyState("Belum ada pengguna", "Tambahkan akun baru untuk mulai menyusun jadwal.")) + "</section>" +
+          '<div class="callout"><strong>Reset kata sandi pengguna</strong>Jika pengguna lupa kata sandi, pilih <b>Reset sandi</b> pada akunnya. Kata sandi akan kembali ke <b>attaqwajateng</b> dan pengguna wajib menggantinya saat masuk lagi.</div>';
+      }
+
+      function renderReport() {
+        const users = state.users.filter(function (user) { return user.role !== "admin"; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+        const monthSchedules = state.schedules.filter(function (schedule) { return schedule.date.slice(0, 7) === reportMonth; });
+        const totalPresent = monthSchedules.filter(function (schedule) { return scheduleStatus(schedule) === "hadir"; }).length;
+        const totalAbsent = monthSchedules.filter(function (schedule) { return scheduleStatus(schedule) === "tidak_hadir"; }).length;
+        const totalAlfa = monthSchedules.filter(function (schedule) { return scheduleStatus(schedule) === "alfa"; }).length;
+        const totalPending = monthSchedules.filter(function (schedule) { return scheduleStatus(schedule) === "pending"; }).length;
+        const summaryRows = users.map(function (user) {
+          const assigned = monthSchedules.filter(function (schedule) { return schedule.userId === user.id; });
+          const present = assigned.filter(function (schedule) {
+            const record = attendanceFor(schedule.id);
+            return scheduleStatus(schedule) === "hadir" && attendanceUserId(record, schedule) === user.id;
+          }).length;
+          const absent = assigned.filter(function (schedule) {
+            const record = attendanceFor(schedule.id);
+            return scheduleStatus(schedule) === "tidak_hadir" && attendanceUserId(record, schedule) === user.id;
+          }).length;
+          const alpha = assigned.filter(function (schedule) { return scheduleStatus(schedule) === "alfa"; }).length;
+          const pending = assigned.filter(function (schedule) { return scheduleStatus(schedule) === "pending"; }).length;
+          const replaced = assigned.filter(function (schedule) {
+            const record = attendanceFor(schedule.id);
+            return scheduleStatus(schedule) === "hadir" && attendanceUserId(record, schedule) !== user.id;
+          }).length;
+          const backup = monthSchedules.filter(function (schedule) {
+            const record = attendanceFor(schedule.id);
+            return schedule.userId !== user.id && scheduleStatus(schedule) === "hadir" && attendanceUserId(record, schedule) === user.id;
+          }).length;
+          return '<tr><td><div class="person-cell"><span class="mini-avatar">' + escapeHtml(initials(user.name)) + '</span><strong>' + escapeHtml(user.name) + '</strong></div></td><td><span class="pill ' + rolePillClass(user) + '">' + escapeHtml(roleName(user)) + '</span></td><td>' + assigned.length + '</td><td>' + backup + '</td><td><strong>' + present + '</strong></td><td>' + absent + '</td><td>' + alpha + '</td><td>' + replaced + '</td><td>' + pending + "</td></tr>";
+        }).join("");
+        const serviceHeader = TASK_SERVICES.map(function (service) { return "<th>" + escapeHtml(service) + "</th>"; }).join("");
+        const serviceRows = users.map(function (user) {
+          const counts = TASK_SERVICES.map(function (service) {
+            return monthSchedules.filter(function (schedule) {
+              const record = attendanceFor(schedule.id);
+              return schedule.service === service && scheduleStatus(schedule) === "hadir" && attendanceUserId(record, schedule) === user.id;
+            }).length;
+          });
+          const total = monthSchedules.filter(function (schedule) {
+            const record = attendanceFor(schedule.id);
+            return scheduleStatus(schedule) === "hadir" && attendanceUserId(record, schedule) === user.id;
+          }).length;
+          return "<tr><td><strong>" + escapeHtml(user.name) + "</strong></td>" + counts.map(function (count) { return "<td>" + count + "</td>"; }).join("") + "<td><strong>" + total + "</strong></td></tr>";
+        }).join("");
+        const detailRows = monthSchedules.slice().sort(function (a, b) { return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); }).map(function (schedule) {
+          const record = attendanceFor(schedule.id);
+          const actualUserId = record ? attendanceUserId(record, schedule) : "";
+          return '<tr><td>' + escapeHtml(formatDate(schedule.date)) + '</td><td>' + escapeHtml(schedule.time) + '</td><td>' + escapeHtml(schedule.service) + '</td><td>' + escapeHtml(personName(schedule.userId)) + '</td><td>' + (actualUserId ? escapeHtml(personName(actualUserId)) : "—") + '</td><td>' + statusPill(scheduleStatus(schedule)) + "</td></tr>";
+        }).join("");
+        const options = scheduleMonths().map(function (month) {
+          return '<option value="' + month + '" ' + (month === reportMonth ? "selected" : "") + ">" + escapeHtml(formatMonth(month)) + "</option>";
+        }).join("");
+        return pageHeading("Rekap bulanan", "Hitung jadwal per waktu salat; presensi backup masuk atas nama petugas pengganti.") +
+          '<div class="month-summary"><div class="month-tile"><span>Total slot dijadwalkan</span><strong>' + monthSchedules.length + '</strong></div><div class="month-tile"><span>Hadir</span><strong>' + totalPresent + '</strong></div><div class="month-tile"><span>Tidak hadir</span><strong>' + totalAbsent + '</strong></div><div class="month-tile"><span>Alfa</span><strong>' + totalAlfa + '</strong></div><div class="month-tile"><span>Menunggu</span><strong>' + totalPending + '</strong></div></div>' +
+          '<section class="panel table-panel"><div class="table-toolbar"><div><h2>Jumlah hadir per waktu salat</h2><p style="margin:5px 0 0;color:#84908b;font-size:10px">' + escapeHtml(formatMonth(reportMonth)) + ' · termasuk backup</p></div><div class="filters"><select id="report-month">' + options + '</select><button class="button secondary" data-action="export-csv">↓ Excel</button><button class="button secondary" data-action="export-pdf">▧ PDF</button></div></div>' +
+          (serviceRows ? '<div class="table-wrap"><table id="report-services"><thead><tr><th>Nama</th>' + serviceHeader + '<th>Total hadir</th></tr></thead><tbody>' + serviceRows + "</tbody></table></div>" : emptyState("Belum ada pengguna", "Rekap akan terisi setelah akun pengguna dibuat.")) + "</section>" +
+          '<section class="panel table-panel" style="margin-top:16px"><div class="table-toolbar"><h2>Ringkasan jadwal utama</h2></div>' +
+          (summaryRows ? '<div class="table-wrap"><table id="report-summary"><thead><tr><th>Nama</th><th>Peran</th><th>Jadwal utama</th><th>Backup</th><th>Hadir</th><th>Tidak hadir</th><th>Alfa</th><th>Digantikan</th><th>Menunggu</th></tr></thead><tbody>' + summaryRows + "</tbody></table></div>" : emptyState("Belum ada pengguna", "Rekap akan terisi setelah akun pengguna dibuat.")) + "</section>" +
+          '<section class="panel table-panel" style="margin-top:16px"><div class="table-toolbar"><h2>Rincian jadwal <span class="pill">' + monthSchedules.length + "</span></h2></div>" +
+          (detailRows ? '<div class="table-wrap"><table id="report-details"><thead><tr><th>Tanggal</th><th>Waktu salat</th><th>Tugas</th><th>Petugas terjadwal</th><th>Petugas presensi</th><th>Status</th></tr></thead><tbody>' + detailRows + "</tbody></table></div>" : emptyState("Belum ada jadwal bulan ini", "Pilih bulan lain atau tambahkan jadwal untuk bulan ini.")) + "</section>";
+      }
+
+      function bindPageActions() {
+        document.querySelectorAll("[data-action]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            if (button.dataset.action === "add-user") showAddUser();
+            if (button.dataset.action === "add-schedule") showAddSchedule();
+            if (button.dataset.action === "export-csv") exportCsv();
+            if (button.dataset.action === "export-pdf") window.print();
+          });
+        });
+        document.querySelectorAll("[data-go]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            activePage = button.dataset.go;
+            updateShell();
+            renderPage();
+          });
+        });
+        document.querySelectorAll("[data-attendance]").forEach(function (button) {
+          button.addEventListener("click", function () { markAttendance(button.dataset.attendance, button.dataset.status); });
+        });
+        document.querySelectorAll("[data-backup-attendance]").forEach(function (button) {
+          button.addEventListener("click", function () { markAttendance(button.dataset.backupAttendance, "hadir", true); });
+        });
+        document.querySelectorAll("[data-delete-user]").forEach(function (button) {
+          button.addEventListener("click", function () { deleteUser(button.dataset.deleteUser); });
+        });
+        document.querySelectorAll("[data-reset-password]").forEach(function (button) {
+          button.addEventListener("click", function () { resetUserPassword(button.dataset.resetPassword); });
+        });
+        document.querySelectorAll("[data-add-role]").forEach(function (button) {
+          button.addEventListener("click", function () { addUserRole(button.dataset.addRole); });
+        });
+        document.querySelectorAll("[data-delete-schedule]").forEach(function (button) {
+          button.addEventListener("click", function () { deleteSchedule(button.dataset.deleteSchedule); });
+        });
+        const search = document.getElementById("user-search");
+        if (search) search.addEventListener("input", function () { searchTerm = search.value; renderPage(); const next = document.getElementById("user-search"); next.focus(); next.setSelectionRange(next.value.length, next.value.length); });
+        const monthSelect = document.getElementById("report-month");
+        if (monthSelect) monthSelect.addEventListener("change", function () { reportMonth = monthSelect.value; renderPage(); });
+        const scheduleMonthSelect = document.getElementById("schedule-month");
+        if (scheduleMonthSelect) scheduleMonthSelect.addEventListener("change", function () { scheduleMonth = scheduleMonthSelect.value; renderPage(); });
+        const scheduleFilter = document.getElementById("schedule-filter");
+        if (scheduleFilter) scheduleFilter.addEventListener("change", function () {
+          const value = scheduleFilter.value;
+          document.querySelectorAll("#schedule-table-body tr").forEach(function (row) {
+            row.classList.toggle("hidden", value !== "all" && row.dataset.status !== value);
+          });
+        });
+      }
+
+      function showAddUser() {
+        openModal("Tambah pengguna", "Satu akun dapat memegang peran imam, muadzin, atau keduanya.", '<div class="field"><label>Nama lengkap</label><input name="name" required maxlength="80" placeholder="Contoh: Ahmad Raihan"></div><div class="field"><label>Nama pengguna</label><input name="username" required maxlength="32" placeholder="Contoh: raihan" autocomplete="off"></div><div class="field"><span>Peran pengguna</span><label class="repeat-option"><input name="roles" type="checkbox" value="imam"> Imam</label><label class="repeat-option"><input name="roles" type="checkbox" value="muadzin"> Muadzin</label></div><div class="notice">Pilih satu atau kedua peran. Satu akun dan satu login digunakan untuk semua tugas. Kata sandi awal: <strong>attaqwajateng</strong>; pengguna wajib menggantinya saat pertama masuk.</div>', function (data) {
+          const username = data.username.trim().toLowerCase();
+          if (!/^[a-z0-9._-]+$/.test(username)) return toast("Nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, dan tanda hubung.");
+          if (state.users.some(function (user) { return user.username.toLowerCase() === username; })) return toast("Nama pengguna sudah dipakai. Pilih nama pengguna lain.");
+          const roles = Array.isArray(data.roles) ? data.roles.filter(function (role, index, list) {
+            return ["imam", "muadzin"].indexOf(role) !== -1 && list.indexOf(role) === index;
+          }) : [];
+          if (!roles.length) return toast("Pilih minimal satu peran untuk pengguna.");
+          state.users.push({ id: makeId(), name: data.name.trim(), username: username, password: INITIAL_PASSWORD, role: roles[0], roles: roles, mustChangePassword: true });
+          saveState();
+          closeModal();
+          renderPage();
+          toast("Akun " + data.name.trim() + " berhasil dibuat.");
+        });
+      }
+
+      function addUserRole(id) {
+        const user = state.users.find(function (item) { return item.id === id && item.role !== "admin"; });
+        if (!user) return toast("Pengguna tidak ditemukan.");
+        const currentRoles = userRoles(user);
+        const availableRoles = ["imam", "muadzin"].filter(function (role) { return currentRoles.indexOf(role) === -1; });
+        if (!availableRoles.length) return toast("Pengguna sudah memiliki kedua peran.");
+        const roleOptions = availableRoles.map(function (role) {
+          return '<label class="repeat-option"><input name="roles" type="checkbox" value="' + role + '"> Tambahkan peran ' + roleName(role) + "</label>";
+        }).join("");
+        openModal("Tambah peran", "Akun " + user.name + " tetap memakai username dan kata sandi yang sama.", roleOptions, function (data) {
+          const selectedRoles = Array.isArray(data.roles) ? data.roles.filter(function (role) { return availableRoles.indexOf(role) !== -1; }) : [];
+          if (!selectedRoles.length) return toast("Pilih peran yang ingin ditambahkan.");
+          const roles = currentRoles.concat(selectedRoles);
+          user.roles = roles;
+          user.role = roles[0];
+          saveState();
+          closeModal();
+          renderPage();
+          toast("Peran " + selectedRoles.map(function (role) { return roleName(role); }).join(" dan ") + " ditambahkan ke akun " + user.name + ".");
+        });
+      }
+
+      function showAddSchedule() {
+        const users = state.users.filter(function (user) { return user.role !== "admin"; });
+        if (!users.length) return toast("Buat akun pengguna terlebih dahulu sebelum membuat jadwal.");
+        const userOptions = users.map(function (user) { return '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.name) + " — " + escapeHtml(roleName(user)) + "</option>"; }).join("");
+        const taskOptions = TASK_SERVICES.map(function (service) { return "<option>" + escapeHtml(service) + "</option>"; }).join("");
+        const today = localDate();
+        openModal("Buat jadwal", "Buat satu slot untuk imam atau muadzin pada waktu salat tertentu.", '<div class="field"><label>Petugas</label><select name="userId" required>' + userOptions + '</select></div><div class="field"><label>Waktu salat / tugas</label><select name="service" required>' + taskOptions + '<option value="custom">Tugas lainnya</option></select></div><div class="field hidden" id="custom-service-field"><label>Nama tugas</label><input name="customService" maxlength="60" placeholder="Masukkan nama tugas"></div><div class="field"><label>Tanggal pertama</label><input name="date" type="date" min="' + today + '" required value="' + today + '"></div><div class="field"><label>Waktu salat</label><input name="time" type="time" required value="05:00"></div><label class="repeat-option"><input name="repeatWeekly" type="checkbox" checked> Ulangi setiap minggu pada hari yang sama</label><div class="notice">Setiap jadwal hanya untuk satu tugas salat dan satu petugas. Slot yang tidak dijadwalkan tidak dihitung; jadwal berulang dibuat otomatis mengikuti kalender.</div>', function (data) {
+          const service = data.service === "custom" ? data.customService.trim() : data.service;
+          if (!service) return toast("Isi nama tugas terlebih dahulu.");
+          const assignedUser = state.users.find(function (user) { return user.id === data.userId; });
+          const requiredRole = serviceRole(service);
+          if (!assignedUser || (requiredRole && !userHasRole(assignedUser, requiredRole))) return toast("Pilih petugas dengan peran yang sesuai dengan tugas.");
+          if (data.repeatWeekly) {
+            const dateParts = data.date.split("-").map(Number);
+            const weekday = new Date(dateParts[0], dateParts[1] - 1, dateParts[2]).getDay();
+            state.recurringSchedules.push({ id: makeId(), userId: data.userId, service: service, time: data.time, startDate: data.date, weekday: weekday });
+            extendRecurringSchedules();
+          } else {
+            state.schedules.push({ id: makeId(), userId: data.userId, service: service, date: data.date, time: data.time });
+          }
+          saveState();
+          closeModal();
+          renderPage();
+          toast(data.repeatWeekly ? "Pola mingguan disimpan dan dijadwalkan untuk bulan-bulan berikutnya." : "Jadwal berhasil dibuat.");
+        });
+        const taskSelect = document.querySelector('#modal-form select[name="service"]');
+        const userSelect = document.querySelector('#modal-form select[name="userId"]');
+        function updateEligibleUsers() {
+          const task = taskSelect.value;
+          const requiredRole = serviceRole(task);
+          const eligibleUsers = users.filter(function (user) { return !requiredRole || userHasRole(user, requiredRole); });
+          userSelect.innerHTML = eligibleUsers.length ? eligibleUsers.map(function (user) { return '<option value="' + escapeHtml(user.id) + '">' + escapeHtml(user.name) + " — " + escapeHtml(roleName(user)) + "</option>"; }).join("") : '<option value="">Belum ada petugas dengan peran ini</option>';
+        }
+        taskSelect.addEventListener("change", updateEligibleUsers);
+        taskSelect.addEventListener("change", function () {
+          document.getElementById("custom-service-field").classList.toggle("hidden", taskSelect.value !== "custom");
+        });
+        updateEligibleUsers();
+      }
+
+      function showPasswordChange(required) {
+        openModal("Ganti kata sandi", required ? "Demi keamanan, ganti kata sandi awal sebelum melanjutkan." : "Masukkan kata sandi baru untuk akun Anda.", '<div class="field"><label>Kata sandi saat ini</label><input name="currentPassword" type="password" required autocomplete="current-password"></div><div class="field"><label>Kata sandi baru</label><input name="newPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter"></div><div class="field"><label>Ulangi kata sandi baru</label><input name="confirmPassword" type="password" required minlength="8" autocomplete="new-password"></div>' + (required ? '<div class="notice">Gunakan sedikitnya 8 karakter dan jangan bagikan kata sandi Anda.</div>' : ""), function (data) {
+          if (data.currentPassword !== currentUser.password) return toast("Kata sandi saat ini tidak sesuai.");
+          if (data.newPassword.length < 8) return toast("Kata sandi baru minimal 8 karakter.");
+          if (data.newPassword !== data.confirmPassword) return toast("Konfirmasi kata sandi belum cocok.");
+          currentUser.password = data.newPassword;
+          currentUser.mustChangePassword = false;
+          const index = state.users.findIndex(function (user) { return user.id === currentUser.id; });
+          state.users[index] = currentUser;
+          saveState();
+          closeModal();
+          updateShell();
+          renderPage();
+          toast("Kata sandi berhasil diperbarui.");
+        }, required);
+        const cancel = document.querySelector("#modal-form [data-close-modal]");
+        if (required) cancel.classList.add("hidden");
+      }
+
+      function markAttendance(scheduleId, status, isBackup) {
+        const schedule = state.schedules.find(function (item) { return item.id === scheduleId; });
+        if (!schedule || !["hadir", "tidak_hadir"].includes(status)) return toast("Jadwal atau status presensi tidak valid.");
+        if (schedule.date !== localDate()) return toast("Presensi hanya tersedia pada tanggal jadwal.");
+        const existing = attendanceFor(scheduleId);
+        if (isBackup) {
+          if (status !== "hadir" || !canBackupSchedule(schedule, currentUser)) return toast("Akun Anda tidak dapat mengisi slot ini sebagai backup.");
+          if (existing) {
+            existing.status = "hadir";
+            existing.userId = currentUser.id;
+            existing.isBackup = true;
+            existing.updatedAt = new Date().toISOString();
+          } else {
+            state.attendance.push({ scheduleId: scheduleId, status: "hadir", userId: currentUser.id, isBackup: true, updatedAt: new Date().toISOString() });
+          }
+        } else {
+          if (schedule.userId !== currentUser.id) return toast("Jadwal ini bukan milik akun Anda.");
+          if (existing) return toast("Presensi untuk jadwal ini sudah diisi.");
+          state.attendance.push({ scheduleId: scheduleId, status: status, userId: currentUser.id, isBackup: false, updatedAt: new Date().toISOString() });
+        }
+        saveState();
+        renderPage();
+        toast(isBackup ? "Presensi backup dicatat atas nama Anda." : (status === "hadir" ? "Kehadiran berhasil dicatat." : "Ketidakhadiran berhasil dicatat."));
+      }
+
+      function deleteUser(id) {
+        const user = state.users.find(function (item) { return item.id === id; });
+        if (!user || !window.confirm("Hapus akun " + user.name + " beserta jadwal dan presensinya?")) return;
+        const scheduleIds = state.schedules.filter(function (item) { return item.userId === id; }).map(function (item) { return item.id; });
+        state.users = state.users.filter(function (item) { return item.id !== id; });
+        state.recurringSchedules = state.recurringSchedules.filter(function (item) { return item.userId !== id; });
+        state.schedules = state.schedules.filter(function (item) { return item.userId !== id; });
+        state.attendance = state.attendance.filter(function (item) { return scheduleIds.indexOf(item.scheduleId) === -1; });
+        saveState();
+        renderPage();
+        toast("Akun pengguna dan data terkait telah dihapus.");
+      }
+
+      function resetUserPassword(id) {
+        const user = state.users.find(function (item) { return item.id === id && item.role !== "admin"; });
+        if (!user || !window.confirm("Reset kata sandi " + user.name + " ke attaqwajateng? Pengguna wajib menggantinya saat masuk lagi.")) return;
+        user.password = INITIAL_PASSWORD;
+        user.mustChangePassword = true;
+        saveState();
+        renderPage();
+        toast("Kata sandi " + user.name + " direset ke kata sandi awal.");
+      }
+
+      function deleteSchedule(id) {
+        const schedule = state.schedules.find(function (item) { return item.id === id; });
+        if (!schedule) return;
+        if (schedule.recurringRuleId) {
+          if (!window.confirm("Hentikan pola mingguan ini dan hapus jadwal yang belum terlaksana? Riwayat jadwal yang sudah lewat tetap disimpan.")) return;
+          const ruleId = schedule.recurringRuleId;
+          const removedIds = state.schedules.filter(function (item) {
+            return item.recurringRuleId === ruleId && item.date >= localDate() && !(item.date === localDate() && attendanceFor(item.id));
+          }).map(function (item) { return item.id; });
+          state.recurringSchedules = state.recurringSchedules.filter(function (item) { return item.id !== ruleId; });
+          state.schedules = state.schedules.filter(function (item) { return removedIds.indexOf(item.id) === -1; });
+          state.attendance = state.attendance.filter(function (item) { return removedIds.indexOf(item.scheduleId) === -1; });
+        } else {
+          if (!window.confirm("Hapus jadwal ini beserta catatan presensinya?")) return;
+          state.schedules = state.schedules.filter(function (item) { return item.id !== id; });
+          state.attendance = state.attendance.filter(function (item) { return item.scheduleId !== id; });
+        }
+        saveState();
+        renderPage();
+        toast(schedule.recurringRuleId ? "Pola mingguan dihentikan; riwayat yang sudah lewat tetap tersimpan." : "Jadwal berhasil dihapus.");
+      }
+
+      function exportCsv() {
+        const users = state.users.filter(function (user) { return user.role !== "admin"; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+        const rows = [["Jumlah hadir per waktu salat · " + formatMonth(reportMonth)], ["Nama", "Peran"].concat(TASK_SERVICES).concat(["Total hadir"])];
+        users.forEach(function (user) {
+          const attendedByService = TASK_SERVICES.map(function (service) {
+            return state.schedules.filter(function (item) {
+              const record = attendanceFor(item.id);
+              return item.date.slice(0, 7) === reportMonth && item.service === service && scheduleStatus(item) === "hadir" && attendanceUserId(record, item) === user.id;
+            }).length;
+          });
+          const total = state.schedules.filter(function (item) {
+            const record = attendanceFor(item.id);
+            return item.date.slice(0, 7) === reportMonth && scheduleStatus(item) === "hadir" && attendanceUserId(record, item) === user.id;
+          }).length;
+          rows.push([user.name, roleName(user)].concat(attendedByService).concat([total]));
+        });
+        rows.push([], ["Ringkasan jadwal utama"], ["Nama", "Peran", "Jadwal utama", "Backup", "Hadir", "Tidak hadir", "Alfa", "Digantikan", "Menunggu"]);
+        users.forEach(function (user) {
+          const assigned = state.schedules.filter(function (item) { return item.userId === user.id && item.date.slice(0, 7) === reportMonth; });
+          const present = assigned.filter(function (item) {
+            const record = attendanceFor(item.id);
+            return scheduleStatus(item) === "hadir" && attendanceUserId(record, item) === user.id;
+          }).length;
+          const absent = assigned.filter(function (item) {
+            const record = attendanceFor(item.id);
+            return scheduleStatus(item) === "tidak_hadir" && attendanceUserId(record, item) === user.id;
+          }).length;
+          const alpha = assigned.filter(function (item) { return scheduleStatus(item) === "alfa"; }).length;
+          const pending = assigned.filter(function (item) { return scheduleStatus(item) === "pending"; }).length;
+          const replaced = assigned.filter(function (item) {
+            const record = attendanceFor(item.id);
+            return scheduleStatus(item) === "hadir" && attendanceUserId(record, item) !== user.id;
+          }).length;
+          const backup = state.schedules.filter(function (item) {
+            const record = attendanceFor(item.id);
+            return item.userId !== user.id && item.date.slice(0, 7) === reportMonth && scheduleStatus(item) === "hadir" && attendanceUserId(record, item) === user.id;
+          }).length;
+          rows.push([user.name, roleName(user), assigned.length, backup, present, absent, alpha, replaced, pending]);
+        });
+        rows.push([], ["Rincian jadwal"], ["Tanggal", "Waktu salat", "Tugas", "Petugas terjadwal", "Petugas presensi", "Status"]);
+        state.schedules.filter(function (item) { return item.date.slice(0, 7) === reportMonth; }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.time.localeCompare(b.time); }).forEach(function (schedule) {
+          const record = attendanceFor(schedule.id);
+          rows.push([formatDate(schedule.date), schedule.time, schedule.service, personName(schedule.userId), record ? personName(attendanceUserId(record, schedule)) : "—", scheduleStatus(schedule) === "alfa" ? "Alfa" : (scheduleStatus(schedule) === "pending" ? "Menunggu" : (scheduleStatus(schedule) === "hadir" ? "Hadir" : "Tidak hadir"))]);
+        });
+        const csv = "\uFEFF" + rows.map(function (row) { return row.map(function (value) { return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "sicetaq-rekap-" + reportMonth + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast("Rekap Excel berhasil diunduh.");
+      }
+
+      function makeId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+        return "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2);
+      }
+
+      document.getElementById("login-role").addEventListener("change", updateLoginMode);
+      updateLoginMode();
+
+      document.getElementById("login-form").addEventListener("submit", function (event) {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const password = String(formData.get("password"));
+        let user;
+        if (formData.get("loginRole") === "admin") {
+          const configuredPin = localStorage.getItem(ADMIN_PIN_STORAGE_KEY);
+          if (configuredPin === null) {
+            if (!/^\d{6}$/.test(password)) return toast("PIN admin harus terdiri dari 6 angka.");
+            if (password !== String(formData.get("pinConfirm"))) return toast("Konfirmasi PIN belum cocok.");
+            try {
+              localStorage.setItem(ADMIN_PIN_STORAGE_KEY, password);
+            } catch (error) {
+              console.error("Tidak dapat menyimpan PIN admin.", error);
+              return toast("PIN gagal disimpan. Periksa penyimpanan browser.");
+            }
+            document.getElementById("login-password").value = "";
+            document.getElementById("login-pin-confirm").value = "";
+            updateLoginMode();
+            toast("PIN admin berhasil dibuat. Silakan masuk menggunakan PIN tersebut.");
+            return;
+          }
+          if (!/^\d{6}$/.test(password) || password !== configuredPin) return toast("PIN admin salah.");
+          user = state.users.find(function (item) { return item.role === "admin"; });
+        } else {
+          const username = String(formData.get("username")).trim().toLowerCase();
+          user = state.users.find(function (item) { return item.role !== "admin" && item.username.toLowerCase() === username && item.password === password; });
+        }
+        if (!user) return toast("Nama pengguna atau kata sandi salah.");
+        setSession(user);
+      });
+
+      window.addEventListener("storage", function (event) {
+        if (event.key !== STORAGE_KEY) return;
+        state = loadState();
+        if (currentUser) {
+          currentUser = state.users.find(function (user) { return user.id === currentUser.id; }) || null;
+          if (!currentUser) return setSession(null);
+          updateShell();
+          renderPage();
+          if (currentUser.mustChangePassword && !document.getElementById("modal-form")) showPasswordChange(true);
+        }
+      });
+
+      window.setInterval(function () {
+        if (!currentUser || document.getElementById("modal-form")) return;
+        const snapshot = scheduleStatusSnapshot();
+        if (snapshot === lastScheduleStatusSnapshot) return;
+        renderPage();
+      }, 30000);
+
+      restoreSession();
+    }());
+  </script>
+</body>
+</html>
